@@ -3958,13 +3958,14 @@
     });
 
     // --- GOOGLE APPS SCRIPT API CLIENT ---
-    let GAS_API_URL = "";
+    const DEFAULT_GAS_API_URL = "https://script.google.com/macros/s/AKfycbxrVfYNKpY__VCX5F2gLZPV1doqB5dLvNjEOJyYpJfaX6ftCvkUFG9ghnRQoWMXmsb2/exec";
+    let GAS_API_URL = DEFAULT_GAS_API_URL;
     try {
       const apiParam = new URLSearchParams(window.location.search).get("api");
       if (apiParam && apiParam.startsWith("https://script.google.com/")) {
         localStorage.setItem("catering_gas_api_url", apiParam.trim());
       }
-      GAS_API_URL = localStorage.getItem("catering_gas_api_url") || "";
+      GAS_API_URL = localStorage.getItem("catering_gas_api_url") || DEFAULT_GAS_API_URL;
     } catch (e) {}
 
     function updateApiStatusBadge() {
