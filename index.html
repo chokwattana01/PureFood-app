@@ -1811,58 +1811,71 @@
     document.getElementById("ing-search").addEventListener("input", renderDashboard);
     document.getElementById("ing-zone-filter").addEventListener("change", renderDashboard);
 
-    // AI Sync Simulation
-    document.getElementById("btn-ai-sync").addEventListener("click", () => {
+    // AI Sync (Gemini 2.5 Pro via Google Apps Script)
+    document.getElementById("btn-ai-sync").addEventListener("click", async () => {
       const panel = document.getElementById("ai-sync-panel");
       const bar = document.getElementById("ai-sync-bar");
       const pct = document.getElementById("ai-sync-pct");
       const status = document.getElementById("ai-sync-status");
       const logs = document.getElementById("ai-sync-logs");
 
+      const addLog = (msg) => {
+        const line = document.createElement("div");
+        line.textContent = msg;
+        logs.appendChild(line);
+      };
+
       panel.classList.remove("hidden");
       logs.innerHTML = "";
-      bar.style.width = "10%";
-      pct.textContent = "10%";
-      status.textContent = "กำลังสืบค้นราคาจาก simummuangmarket.com/pricing ...";
+      bar.style.width = "20%";
+      pct.textContent = "20%";
+      status.textContent = "กำลังเชื่อมต่อ Google Apps Script & ดึงหน้าเว็บตลาดสี่มุมเมือง...";
+      addLog("⏳ กำลังดึงราคาสดจาก simummuangmarket.com/pricing ...");
 
-      const steps = [
-        { p: 35, delay: 500, st: "ดึงราคากลุ่มผักหลัก & ผักปรุงรสจาก ตลาดสี่มุมเมือง...", log: "✓ ตลาดสี่มุมเมือง: อัปเดตราคา ฟัก, ถั่วฝักยาว, ผักกาดขาว, ใบกะเพรา, ผักชีไทย" },
-        { p: 65, delay: 1100, st: "กำลังสืบค้นราคาจาก Facebook เพจเกษตร 5 ดาว...", log: "✓ เพจเกษตร 5 ดาว: อัปเดตราคา ไก่สับ, ไก่ชิ้น, พริกแกงเผ็ด, เฉาก๋วย, น้ำตาลทราย" },
-        { p: 90, delay: 1700, st: "กำลังเขียนข้อมูลลง Google Sheet (Data center โรงประกอบเลี้ยง)...", log: "✓ Google Sheets API: บันทึกข้อมูลทั้ง 23 รายการลงชีตสำเร็จ" },
-        { p: 100, delay: 2200, st: "อัปเดตแดชบอร์ดเสร็จสมบูรณ์!", log: "✓ ซิงค์ข้อมูลเสร็จสิ้น พร้อมใช้งานในหน้าจัดซื้อแล้ว" }
-      ];
+      if (typeof GAS_API_URL !== "undefined" && GAS_API_URL) {
+        bar.style.width = "50%";
+        pct.textContent = "50%";
+        status.textContent = "กำลังส่งข้อมูลให้ Gemini 2.5 Pro วิเคราะห์และเทียบราคาวัตถุดิบ...";
+        addLog("🤖 เรียกใช้งาน Gemini API (gemini-2.5-pro) วิเคราะห์ราคา...");
 
-      steps.forEach(s => {
-        setTimeout(() => {
-          bar.style.width = s.p + "%";
-          pct.textContent = s.p + "%";
-          status.textContent = s.st;
-          const line = document.createElement("div");
-          line.textContent = s.log;
-          logs.appendChild(line);
-          if (s.p === 100) {
-            // Slightly adjust 2 prices to demonstrate live update
-            ingredients = ingredients.map(ing => {
-              if (ing.id === "ing_2") return { ...ing, price: 12 };
-              if (ing.id === "ing_6") return { ...ing, price: 45 };
-              return ing;
-            });
-            document.getElementById("last-sync-badge").textContent = "อัปเดตล่าสุด: เมื่อสักครู่ (AI Sync)";
-            renderDashboard();
-            if (typeof GAS_API_URL !== "undefined" && GAS_API_URL) {
-              gasPost({ action: "saveIngredients", ingredients }).then(res => {
-                if (res && res.status === "ok") {
-                  showToast("AI สืบหาราคาและบันทึกลง Google Sheet สำเร็จ!");
-                } else {
-                  showToast("อัปเดตหน้าเว็บแล้ว (แต่บันทึกขึ้น Sheet ไม่สำเร็จ)", "warning");
-                }
-              });
-            } else {
-              showToast("AI สืบหาราคาสำเร็จ!");
-            }
+        const res = await gasPost({ action: "aiSyncPrices" });
+        if (res && res.status === "ok") {
+          bar.style.width = "100%";
+          pct.textContent = "100%";
+          status.textContent = `อัปเดตแดชบอร์ดเสร็จสมบูรณ์! (${res.model || "Gemini 2.5 Pro"})`;
+          addLog(`✓ ดึงข้อมูลสำเร็จด้วย ${res.model || "gemini-2.5-pro"}`);
+          addLog(`✓ อัปเดตราคาใน Google Sheet แล้ว ${res.updatedCount || 0} รายการ` + (res.updatedNames && res.updatedNames.length ? `: ${res.updatedNames.join(", ")}` : ""));
+          if (Array.isArray(res.ingredients) && res.ingredients.length > 0) {
+            const validIngs = res.ingredients.filter(i => i && i.name).map(i => ({
+              ...i,
+              id: String(i.id || ""),
+              name: String(i.name).trim(),
+              zone: Number(i.zone) || 1,
+              unit: String(i.unit || "กก."),
+              price: Number(i.price) || 0,
+              source: String(i.source || "กำหนดเอง")
+            }));
+            if (validIngs.length > 0) ingredients = validIngs;
           }
-        }, s.delay);
-      });
+          document.getElementById("last-sync-badge").textContent = `อัปเดตล่าสุด: เมื่อสักครู่ (${res.model || "Gemini 2.5 Pro"})`;
+          renderDashboard();
+          showToast(`Gemini Pro อัปเดตราคาลง Google Sheet สำเร็จ (${res.updatedCount || 0} รายการ)!`);
+          return;
+        } else {
+          bar.style.width = "100%";
+          pct.textContent = "100%";
+          status.textContent = "การเชื่อมต่อ Gemini API ยังไม่สมบูรณ์";
+          addLog("⚠️ " + ((res && res.message) || "กรุณาตรวจสอบฟังก์ชัน aiSyncPrices และ GEMINI_API_KEY ใน Google Apps Script"));
+          showToast((res && res.message) || "กรุณาตั้งค่า GEMINI_API_KEY ใน Apps Script ก่อนครับ", "warning");
+          return;
+        }
+      }
+
+      // Demo fallback if offline/no GAS_API_URL
+      bar.style.width = "100%";
+      pct.textContent = "100%";
+      status.textContent = "โหมดทดลอง (ยังไม่ได้เชื่อมต่อ Google Apps Script)";
+      addLog("⚠️ กรุณาเชื่อมต่อ Google Apps Script เพื่อใช้งาน Gemini 2.5 Pro");
     });
 
     // Modal Ingredient
