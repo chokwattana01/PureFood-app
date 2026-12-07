@@ -830,12 +830,12 @@
             </div>
 
             <!-- Quick Add Member Form -->
-            <form id="form-add-member" class="bg-slate-50 border border-slate-200 rounded-xl p-3 grid grid-cols-2 sm:grid-cols-4 gap-2">
-              <input type="text" id="mem-id" required placeholder="User ID" class="px-2.5 py-1.5 border border-slate-300 rounded-lg text-xs bg-white outline-none" />
-              <input type="text" id="mem-pass" required placeholder="รหัสผ่าน" class="px-2.5 py-1.5 border border-slate-300 rounded-lg text-xs bg-white outline-none" />
+            <div id="form-add-member" class="bg-slate-50 border border-slate-200 rounded-xl p-3 grid grid-cols-2 sm:grid-cols-4 gap-2">
+              <input type="text" id="mem-id" placeholder="User ID" class="px-2.5 py-1.5 border border-slate-300 rounded-lg text-xs bg-white outline-none" />
+              <input type="text" id="mem-pass" placeholder="รหัสผ่าน" class="px-2.5 py-1.5 border border-slate-300 rounded-lg text-xs bg-white outline-none" />
               <select id="mem-role" class="px-2 py-1.5 border border-slate-300 rounded-lg text-xs bg-white outline-none"></select>
-              <button type="submit" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold transition">+ เพิ่มสมาชิก</button>
-            </form>
+              <button type="button" id="btn-add-member-submit" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold transition cursor-pointer">+ เพิ่มสมาชิก</button>
+            </div>
 
             <div class="border border-slate-200 rounded-xl overflow-x-auto">
               <table class="w-full text-xs text-left">
@@ -1428,11 +1428,12 @@
       { id: "viewer", name: "ผู้ตรวจสอบ/บัญชี", locked: false, permissions: ["dashboard", "summary", "menu-history"] }
     ];
 
+    // ไม่มีรหัสผ่านฝังในโค้ดหน้าเว็บ (ตรวจสอบรหัสผ่านผ่าน Google Apps Script API)
     let membersList = [
-      { id: "AdminPure", pass: "17092543@PPPure", prefix: "นาย", fullName: "ผู้ดูแลระบบหลัก", photo: "", roleId: "admin", status: "active" },
-      { id: "KitchenStaff01", pass: "kitchen123", prefix: "นางสาว", fullName: "สมหญิง จัดซื้อ", photo: "", roleId: "purchaser", status: "active" },
-      { id: "ChefSomchai", pass: "chef123", prefix: "นาย", fullName: "สมชาย หัวหน้าครัว", photo: "", roleId: "chef", status: "active" },
-      { id: "Audit01", pass: "audit123", prefix: "นาง", fullName: "วิไล ตรวจสอบ", photo: "", roleId: "viewer", status: "active" }
+      { id: "AdminPure", pass: "", prefix: "นาย", fullName: "ผู้ดูแลระบบหลัก", photo: "", roleId: "admin", status: "active" },
+      { id: "KitchenStaff01", pass: "", prefix: "นางสาว", fullName: "สมหญิง จัดซื้อ", photo: "", roleId: "purchaser", status: "active" },
+      { id: "ChefSomchai", pass: "", prefix: "นาย", fullName: "สมชาย หัวหน้าครัว", photo: "", roleId: "chef", status: "active" },
+      { id: "Audit01", pass: "", prefix: "นาง", fullName: "วิไล ตรวจสอบ", photo: "", roleId: "viewer", status: "active" }
     ];
 
     let currentUser = membersList[0];
@@ -1520,12 +1521,25 @@
       }
     }
 
-    document.getElementById("login-form").addEventListener("submit", (e) => {
+    document.getElementById("login-form").addEventListener("submit", async (e) => {
       e.preventDefault();
       const id = document.getElementById("login-id").value.trim();
       const pass = document.getElementById("login-pass").value.trim();
       const err = document.getElementById("login-error");
-      const user = membersList.find(m => m.id === id && m.pass === pass);
+
+      let user = null;
+      if (GAS_API_URL) {
+        const res = await gasPost({ action: "login", id, pass });
+        if (res && res.status === "ok" && res.user) {
+          user = res.user;
+        } else {
+          err.textContent = (res && res.message) || "User ID หรือ Password ไม่ถูกต้อง";
+          err.classList.remove("hidden");
+          return;
+        }
+      } else {
+        user = membersList.find(m => m.id === id && (m.pass === "" || m.pass === pass));
+      }
       if (user) {
         if (user.status === "pending") {
           recordAccessLog(user.id, "รออนุมัติ (ถูกบล็อก)");
@@ -1548,7 +1562,7 @@
         switchTab(firstTab);
         showToast(`ยินดีต้อนรับ ${user.id} (${getRole(user.roleId).name})`);
       } else {
-        err.textContent = "User ID หรือ Password ไม่ถูกต้อง (Admin: AdminPure / 17092543@PPPure)";
+        err.textContent = "User ID หรือ Password ไม่ถูกต้อง";
         err.classList.remove("hidden");
       }
     });
@@ -1616,7 +1630,7 @@
       }
 
       regErr.classList.add("hidden");
-      membersList.push({
+      const newMemObj = {
         id,
         pass,
         prefix,
@@ -1624,7 +1638,11 @@
         photo: regPhotoDataUrl,
         roleId: "purchaser",
         status: "pending"
-      });
+      };
+      membersList.push(newMemObj);
+      if (typeof GAS_API_URL !== "undefined" && GAS_API_URL) {
+        gasPost({ action: "registerMember", member: newMemObj });
+      }
 
       // Reset form & switch back to Login with new ID prefilled
       e.target.reset();
@@ -3311,24 +3329,39 @@
       showToast(`เพิ่มบทบาท "${name}" แล้ว สามารถติ๊กเลือกโมดูลในตารางได้เลย`);
     });
 
-    document.getElementById("form-add-member").addEventListener("submit", (e) => {
-      e.preventDefault();
-      const id = document.getElementById("mem-id").value.trim();
-      const pass = document.getElementById("mem-pass").value.trim();
-      const roleId = document.getElementById("mem-role").value;
+    function syncMembersToApi() {
+      if (typeof GAS_API_URL !== "undefined" && GAS_API_URL) {
+        gasPost({ action: "updateMembers", members: membersList });
+      }
+    }
+
+    document.getElementById("btn-add-member-submit").addEventListener("click", () => {
+      const idInp = document.getElementById("mem-id");
+      const passInp = document.getElementById("mem-pass");
+      const roleSel = document.getElementById("mem-role");
+      const id = idInp.value.trim();
+      const pass = passInp.value.trim();
+      const roleId = roleSel.value || "purchaser";
+      if (!id || !pass) {
+        showToast("กรุณากรอกทั้ง User ID และ รหัสผ่าน", "warning");
+        return;
+      }
       if (membersList.some(m => m.id.toLowerCase() === id.toLowerCase())) {
         showToast("มี User ID นี้อยู่ในระบบแล้ว", "warning");
         return;
       }
       membersList.push({ id, pass, prefix: "", fullName: id, photo: "", roleId, status: "active" });
-      e.target.reset();
+      idInp.value = "";
+      passInp.value = "";
       renderSecurity();
+      syncMembersToApi();
       showToast(`เพิ่มสมาชิก "${id}" เรียบร้อย`);
     });
 
     function approveMember(memId) {
       membersList = membersList.map(m => m.id === memId ? { ...m, status: "active" } : m);
       renderSecurity();
+      syncMembersToApi();
       showToast(`อนุมัติสมาชิก "${memId}" เรียบร้อยแล้ว สามารถเข้าสู่ระบบได้ทันที`);
     }
 
@@ -3336,17 +3369,20 @@
       membersList = membersList.map(m => m.id === memId ? { ...m, roleId: newRoleId } : m);
       applyRolePermissions();
       renderSecurity();
+      syncMembersToApi();
       showToast(`เปลี่ยนบทบาทของ ${memId} เรียบร้อย`);
     }
 
     function toggleMemberActive(memId) {
       membersList = membersList.map(m => m.id === memId ? { ...m, status: m.status === "active" ? "suspended" : "active" } : m);
       renderSecurity();
+      syncMembersToApi();
     }
 
     function deleteMember(memId) {
       membersList = membersList.filter(m => m.id !== memId);
       renderSecurity();
+      syncMembersToApi();
       showToast(`ลบสมาชิก ${memId} แล้ว`);
     }
 
@@ -3856,6 +3892,7 @@
       membersList = membersList.map(m => m.id === targetId ? { ...m, pass: newPass, resetRequested: false } : m);
       document.getElementById("modal-reset-pass").classList.add("hidden");
       renderSecurity();
+      syncMembersToApi();
       showToast(`รีเซ็ตรหัสผ่านใหม่ให้ "${targetId}" เป็น "${newPass}" เรียบร้อยแล้ว`);
     });
 
