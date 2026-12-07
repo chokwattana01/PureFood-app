@@ -266,6 +266,7 @@
         <button data-tab="security" class="nav-tab flex items-center gap-1.5 px-3 py-3 text-xs sm:text-sm font-medium border-b-2 whitespace-nowrap transition">
           <i data-lucide="lock" class="w-4 h-4"></i>
           7. สมาชิก & ประวัติราคา
+          <span id="nav-pending-badge" class="hidden ml-1 px-1.5 py-0.5 text-[10px] font-bold rounded-full bg-amber-500 text-white animate-pulse">0</span>
         </button>
       </div>
     </header>
@@ -826,7 +827,12 @@
                 จัดการสมาชิก & อนุมัติผู้ใช้งาน
                 <span id="pending-members-badge" class="hidden text-[11px] px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 border border-amber-300 font-bold">รออนุมัติ 0</span>
               </h2>
-              <span class="text-[11px] px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-semibold">AES-256 / RBAC</span>
+              <div class="flex items-center gap-2">
+                <button type="button" id="btn-refresh-members" class="text-[11px] px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold border border-slate-200 flex items-center gap-1 cursor-pointer transition">
+                  <i data-lucide="refresh-cw" class="w-3 h-3"></i> รีเฟรชรายชื่อ
+                </button>
+                <span class="text-[11px] px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-semibold">AES-256 / RBAC</span>
+              </div>
             </div>
 
             <!-- Quick Add Member Form -->
@@ -1557,10 +1563,19 @@
         err.classList.add("hidden");
         document.getElementById("login-screen").classList.add("hidden");
         document.getElementById("app-shell").classList.remove("hidden");
+        if (GAS_API_URL) {
+          await syncFromGoogleSheet();
+        }
         applyRolePermissions();
+        updatePendingBadges();
         const firstTab = getRole(user.roleId).permissions[0] || "dashboard";
         switchTab(firstTab);
-        showToast(`ยินดีต้อนรับ ${user.id} (${getRole(user.roleId).name})`);
+        const pCount = membersList.filter(m => m.status === "pending").length;
+        if (user.roleId === "admin" && pCount > 0) {
+          showToast(`ยินดีต้อนรับ ${user.id} — มีสมาชิกใหม่รออนุมัติ ${pCount} คน (ดูที่แท็บ 7. สมาชิก & ประวัติราคา)`, "warning");
+        } else {
+          showToast(`ยินดีต้อนรับ ${user.id} (${getRole(user.roleId).name})`);
+        }
       } else {
         err.textContent = "User ID หรือ Password ไม่ถูกต้อง";
         err.classList.remove("hidden");
@@ -1604,7 +1619,7 @@
       reader.readAsDataURL(file);
     });
 
-    document.getElementById("register-form").addEventListener("submit", (e) => {
+    document.getElementById("register-form").addEventListener("submit", async (e) => {
       e.preventDefault();
       const prefix = document.getElementById("reg-prefix").value.trim();
       const fullName = document.getElementById("reg-fullname").value.trim();
@@ -1641,8 +1656,14 @@
       };
       membersList.push(newMemObj);
       if (typeof GAS_API_URL !== "undefined" && GAS_API_URL) {
-        gasPost({ action: "registerMember", member: newMemObj });
+        const regRes = await gasPost({ action: "registerMember", member: newMemObj });
+        if (!regRes || regRes.status !== "ok") {
+          showToast("บันทึกการสมัครขึ้น Google Sheet ไม่สำเร็จ: " + ((regRes && regRes.message) || "กรุณาตรวจสอบการเชื่อมต่อ API"), "error");
+        }
+      } else {
+        showToast("คำเตือน: เครื่องนี้ยังไม่ได้เชื่อมต่อลิงก์ Google Apps Script ข้อมูลจะอยู่เฉพาะในเครื่องนี้เท่านั้น", "warning");
       }
+      updatePendingBadges();
 
       // Reset form & switch back to Login with new ID prefilled
       e.target.reset();
@@ -1684,7 +1705,17 @@
       if (tabName === "procurement") renderProcurement();
       if (tabName === "summary") renderSummary();
       if (tabName === "menu-history") renderMenuHistory();
-      if (tabName === "security") renderSecurity();
+      if (tabName === "security") {
+        renderSecurity();
+        if (typeof GAS_API_URL !== "undefined" && GAS_API_URL) {
+          syncFromGoogleSheet().then(ok => {
+            if (ok) {
+              renderSecurity();
+              lucide.createIcons();
+            }
+          });
+        }
+      }
       lucide.createIcons();
     }
 
@@ -3165,16 +3196,7 @@
       }
 
       // 3. Members Table (pending first!)
-      const pendingCount = membersList.filter(m => m.status === "pending").length;
-      const pBadge = document.getElementById("pending-members-badge");
-      if (pBadge) {
-        if (pendingCount > 0) {
-          pBadge.textContent = `รออนุมัติ ${pendingCount} คน`;
-          pBadge.classList.remove("hidden");
-        } else {
-          pBadge.classList.add("hidden");
-        }
-      }
+      updatePendingBadges();
 
       const sortedMembers = [...membersList].sort((a, b) => (a.status === "pending" ? -1 : 1) - (b.status === "pending" ? -1 : 1));
       const mTbody = document.getElementById("members-tbody");
@@ -3327,6 +3349,45 @@
       inp.value = "";
       renderSecurity();
       showToast(`เพิ่มบทบาท "${name}" แล้ว สามารถติ๊กเลือกโมดูลในตารางได้เลย`);
+    });
+
+    function updatePendingBadges() {
+      const pendingCount = membersList.filter(m => m.status === "pending").length;
+      const pBadge = document.getElementById("pending-members-badge");
+      if (pBadge) {
+        if (pendingCount > 0) {
+          pBadge.textContent = `รออนุมัติ ${pendingCount} คน`;
+          pBadge.classList.remove("hidden");
+        } else {
+          pBadge.classList.add("hidden");
+        }
+      }
+      const navBadge = document.getElementById("nav-pending-badge");
+      if (navBadge) {
+        if (pendingCount > 0) {
+          navBadge.textContent = pendingCount;
+          navBadge.classList.remove("hidden");
+        } else {
+          navBadge.classList.add("hidden");
+        }
+      }
+    }
+
+    document.getElementById("btn-refresh-members")?.addEventListener("click", async () => {
+      if (!GAS_API_URL) {
+        showToast("ยังไม่ได้เชื่อมต่อ Google Apps Script API", "warning");
+        return;
+      }
+      showToast("กำลังดึงรายชื่อสมาชิกล่าสุดจาก Google Sheet...");
+      const ok = await syncFromGoogleSheet();
+      if (ok) {
+        renderSecurity();
+        lucide.createIcons();
+        const pCount = membersList.filter(m => m.status === "pending").length;
+        showToast(pCount > 0 ? `อัปเดตรายชื่อแล้ว — พบสมาชิกรออนุมัติ ${pCount} คน` : "อัปเดตรายชื่อสมาชิกจาก Sheet เรียบร้อย");
+      } else {
+        showToast("ดึงข้อมูลไม่สำเร็จ กรุณาตรวจสอบการเชื่อมต่อ API", "error");
+      }
     });
 
     function syncMembersToApi() {
@@ -3899,6 +3960,10 @@
     // --- GOOGLE APPS SCRIPT API CLIENT ---
     let GAS_API_URL = "";
     try {
+      const apiParam = new URLSearchParams(window.location.search).get("api");
+      if (apiParam && apiParam.startsWith("https://script.google.com/")) {
+        localStorage.setItem("catering_gas_api_url", apiParam.trim());
+      }
       GAS_API_URL = localStorage.getItem("catering_gas_api_url") || "";
     } catch (e) {}
 
@@ -3951,6 +4016,7 @@
           if (Array.isArray(data.members) && data.members.length > 0) {
             membersList = data.members.map(m => ({ ...m, photo: m.photoUrl || m.photo || "", resetRequested: !!m.resetRequested }));
           }
+          updatePendingBadges();
           return true;
         }
       } catch (err) {
