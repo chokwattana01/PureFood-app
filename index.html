@@ -1845,7 +1845,17 @@
             });
             document.getElementById("last-sync-badge").textContent = "อัปเดตล่าสุด: เมื่อสักครู่ (AI Sync)";
             renderDashboard();
-            showToast("AI สืบหาราคาและบันทึกลง Google Sheet สำเร็จ!");
+            if (typeof GAS_API_URL !== "undefined" && GAS_API_URL) {
+              gasPost({ action: "saveIngredients", ingredients }).then(res => {
+                if (res && res.status === "ok") {
+                  showToast("AI สืบหาราคาและบันทึกลง Google Sheet สำเร็จ!");
+                } else {
+                  showToast("อัปเดตหน้าเว็บแล้ว (แต่บันทึกขึ้น Sheet ไม่สำเร็จ)", "warning");
+                }
+              });
+            } else {
+              showToast("AI สืบหาราคาสำเร็จ!");
+            }
           }
         }, s.delay);
       });
@@ -4041,7 +4051,20 @@
         const data = await gasGet("getAll");
         if (data && data.status === "ok") {
           if (Array.isArray(data.ingredients) && data.ingredients.length > 0) {
-            ingredients = data.ingredients.map(i => ({ ...i, zone: Number(i.zone), price: Number(i.price) }));
+            const validIngs = data.ingredients
+              .filter(i => i && i.name && String(i.name).trim() !== "")
+              .map(i => ({
+                ...i,
+                id: String(i.id || ("ing_" + Math.random().toString(36).slice(2, 8))),
+                name: String(i.name).trim(),
+                zone: Number(i.zone) || 1,
+                unit: String(i.unit || "กก."),
+                price: Number(i.price) || 0,
+                source: String(i.source || "กำหนดเอง")
+              }));
+            if (validIngs.length > 0) {
+              ingredients = validIngs;
+            }
           }
           if (Array.isArray(data.recipes) && data.recipes.length > 0) {
             recipes = data.recipes;
