@@ -80,16 +80,7 @@
 
       <!-- LOGIN VIEW -->
       <div id="auth-view-login">
-        <div class="bg-emerald-50 border border-emerald-200 rounded-xl p-3.5 mb-5 text-xs text-emerald-900">
-          <div class="font-semibold flex items-center gap-1.5 mb-1">
-            <i data-lucide="shield-check" class="w-4 h-4 text-emerald-600"></i>
-            บัญชีผู้ดูแลระบบ (สิทธิ์เต็มทุกโมดูล)
-          </div>
-          <div class="flex flex-wrap items-center justify-between gap-2">
-            <span>ID: <code class="bg-white px-1.5 py-0.5 rounded border border-emerald-200 font-mono">AdminPure</code> | Pass: <code class="bg-white px-1.5 py-0.5 rounded border border-emerald-200 font-mono">17092543@PPPure</code></span>
-            <button type="button" id="btn-autofill-admin" class="text-emerald-700 underline font-semibold hover:text-emerald-900">กรอกอัตโนมัติ</button>
-          </div>
-        </div>
+
 
         <form id="login-form" class="space-y-4">
           <div>
@@ -1414,10 +1405,6 @@
     }
 
     // --- LOGIN LOGIC ---
-    document.getElementById("btn-autofill-admin").addEventListener("click", () => {
-      document.getElementById("login-id").value = "AdminPure";
-      document.getElementById("login-pass").value = "17092543@PPPure";
-    });
 
     document.getElementById("toggle-pass-btn").addEventListener("click", () => {
       const inp = document.getElementById("login-pass");
