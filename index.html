@@ -586,7 +586,7 @@
               <thead class="bg-slate-50 text-slate-600 text-xs border-b border-slate-200">
                 <tr>
                   <th class="px-3 py-3 w-12 text-center">#</th>
-                  <th class="px-3 py-3 min-w-[120px]">วันที่</th>
+                  <th class="px-3 py-3 min-w-[150px]">วันที่</th>
                   <th class="px-3 py-3 min-w-[120px]">มื้ออาหาร</th>
                   <th class="px-3 py-3 min-w-[200px]">เมนูต้ม/แกง (หรือ ของหวาน/ผลไม้)</th>
                   <th class="px-3 py-3 min-w-[200px]">เมนูผัด (หรือ เมนูพิเศษ)</th>
@@ -1019,6 +1019,10 @@
           </div>
         </div>
         <div class="flex flex-wrap items-center gap-2">
+          <div class="flex items-center gap-1.5 bg-slate-800 border border-slate-700 rounded-xl px-2.5 py-1.5">
+            <span class="text-[11px] text-slate-300 whitespace-nowrap">ชื่อไฟล์:</span>
+            <input type="text" id="input-print-filename" value="ใบประมาณการ_A4" placeholder="ตั้งชื่อไฟล์..." class="bg-transparent text-white text-xs font-medium outline-none w-36 sm:w-44 placeholder-slate-400" />
+          </div>
           <button type="button" id="btn-trigger-native-print" class="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-700 hover:bg-slate-600 text-white text-xs font-semibold transition">
             <i data-lucide="printer" class="w-4 h-4"></i>
             <span>สั่งพิมพ์ (Ctrl+P)</span>
@@ -2189,6 +2193,35 @@
     });
 
     // --- TAB 3: PROCUREMENT ---
+    const THAI_SHORT_MONTHS = ["ม.ค.", "ก.พ.", "มี.ค.", "เม.ย.", "พ.ค.", "มิ.ย.", "ก.ค.", "ส.ค.", "ก.ย.", "ต.ค.", "พ.ย.", "ธ.ค."];
+    function thaiDateToIso(str) {
+      if (!str) return new Date().toISOString().slice(0, 10);
+      const s = String(str).trim();
+      if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s;
+      const m = s.match(/^(\d{1,2})\s+(\S+)\s+(\d{2,4})$/);
+      if (m) {
+        const day = m[1].padStart(2, "0");
+        const mIdx = THAI_SHORT_MONTHS.indexOf(m[2]);
+        const month = mIdx >= 0 ? String(mIdx + 1).padStart(2, "0") : "12";
+        let yr = parseInt(m[3], 10);
+        if (yr < 100) yr += 2500;
+        if (yr > 2400) yr -= 543;
+        return `${yr}-${month}-${day}`;
+      }
+      return new Date().toISOString().slice(0, 10);
+    }
+
+    function isoDateToThai(iso) {
+      if (!iso) return "";
+      const parts = String(iso).split("-");
+      if (parts.length !== 3) return iso;
+      const yr = parseInt(parts[0], 10);
+      const mIdx = parseInt(parts[1], 10) - 1;
+      const day = parseInt(parts[2], 10);
+      const beShort = String((yr + 543) % 100).padStart(2, "0");
+      return `${day} ${THAI_SHORT_MONTHS[mIdx] || parts[1]} ${beShort}`;
+    }
+
     function renderProcurement() {
       const tbody = document.getElementById("overview-tbody");
       const curryRecipes = recipes.filter(r => r.category === "เมนูแกง");
@@ -2239,7 +2272,7 @@
           <tr class="hover:bg-slate-50/70">
             <td class="px-3 py-2.5 text-center text-xs font-semibold text-slate-500">${idx + 1}<br/>${badge}</td>
             <td class="px-3 py-2.5">
-              <input type="text" value="${row.date}" onchange="updateRowMeta('${row.id}', 'date', this.value)" class="w-full px-2.5 py-1.5 border border-slate-200 rounded-lg text-xs focus:ring-1 focus:ring-emerald-500 outline-none" />
+              <input type="date" value="${thaiDateToIso(row.date)}" onchange="updateRowMeta('${row.id}', 'date', isoDateToThai(this.value))" class="w-full px-2 py-1.5 border border-slate-200 rounded-lg text-xs bg-white focus:ring-1 focus:ring-emerald-500 outline-none cursor-pointer" />
             </td>
             <td class="px-3 py-2.5">
               <select onchange="updateRowMeta('${row.id}', 'meal', this.value)" class="w-full px-2 py-1.5 border border-slate-200 rounded-lg text-xs bg-white">
@@ -2934,6 +2967,11 @@
         showToast("กรุณาเลือกเมนูอาหารอย่างน้อย 1 มื้อก่อนพิมพ์ A4", "warning");
         return;
       }
+      const activeDates = [...new Set(procurementRows.filter(r => r.recipe1Id || r.recipe2Id).map(r => r.date).filter(Boolean))];
+      const fnInput = document.getElementById("input-print-filename");
+      if (fnInput && activeDates.length > 0) {
+        fnInput.value = activeDates.length === 1 ? `ใบประมาณการ_${activeDates[0]}` : `ใบประมาณการ_${activeDates[0]}_ถึง_${activeDates[activeDates.length - 1]}`;
+      }
       document.getElementById("print-preview-body").innerHTML = content;
       document.getElementById("modal-print-a4").classList.remove("hidden");
       lucide.createIcons();
@@ -2944,21 +2982,28 @@
     });
 
     document.getElementById("btn-trigger-native-print").addEventListener("click", () => {
+      const customName = (document.getElementById("input-print-filename")?.value || "").trim() || "ใบประมาณการ_A4";
+      const prevTitle = document.title;
+      document.title = customName;
       try {
         window.print();
         showToast("ส่งคำสั่งพิมพ์ไปยังเบราว์เซอร์แล้ว (หากหน้าต่างไม่ขึ้น กรุณากด 'ดาวน์โหลดไฟล์พิมพ์ A4')", "warning");
       } catch (e) {
         showToast("เบราว์เซอร์จำกัดการพิมพ์ในหน้าตัวอย่าง กรุณากด 'ดาวน์โหลดไฟล์พิมพ์ A4' แทนครับ", "warning");
+      } finally {
+        setTimeout(() => { document.title = prevTitle; }, 500);
       }
     });
 
     document.getElementById("btn-download-a4-html").addEventListener("click", () => {
+      const rawName = (document.getElementById("input-print-filename")?.value || "").trim() || "ใบประมาณการ_A4";
+      const safeFileName = rawName.replace(/[\\/:*?"<>|]/g, "_");
       const bodyHtml = buildPrintableA4Html();
       const fullDoc = `<!DOCTYPE html>
 <html lang="th">
 <head>
   <meta charset="UTF-8" />
-  <title>ใบประมาณการจัดซื้ออาหาร (A4)</title>
+  <title>${safeFileName}</title>
   <style>
     @import url('https://fonts.googleapis.com/css2?family=Sarabun:wght@400;600;700&display=swap');
     body { font-family: 'Sarabun', sans-serif; margin: 0; padding: 16px; background: #f1f5f9; color: #0f172a; }
@@ -2983,7 +3028,7 @@
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
-      a.download = "ใบประมาณการ_A4.html";
+      a.download = `${safeFileName}.html`;
       a.click();
       URL.revokeObjectURL(url);
       showToast("ดาวน์โหลดไฟล์พิมพ์ A4 สำเร็จ! เปิดไฟล์เพื่อสั่งพิมพ์ได้เลย");
