@@ -868,7 +868,6 @@
             <div id="price-override-log" class="space-y-2 max-h-72 overflow-y-auto text-xs"></div>
           </div>
         </div>
-      </section>
 
         <!-- Real-Time IP & Location + Access History -->
         <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
@@ -1607,16 +1606,49 @@
       document.getElementById("reg-confirm-pass").type = t;
     });
 
-    document.getElementById("reg-photo").addEventListener("change", (e) => {
+    function normalizePhotoUrl(url) {
+      if (!url || typeof url !== "string") return "";
+      const trimmed = url.trim();
+      if (trimmed.startsWith("data:image/")) return trimmed;
+      let driveId = "";
+      const m1 = trimmed.match(/\/file\/d\/([a-zA-Z0-9_-]+)/);
+      const m2 = trimmed.match(/[?&]id=([a-zA-Z0-9_-]+)/);
+      if (m1) driveId = m1[1];
+      else if (m2 && trimmed.includes("drive.google.com")) driveId = m2[1];
+      if (driveId) return `https://drive.google.com/thumbnail?id=${driveId}&sz=w400`;
+      return trimmed;
+    }
+
+    function compressImageToDataUrl(file, maxSize = 240, quality = 0.78) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onerror = reject;
+        reader.onload = (ev) => {
+          const img = new Image();
+          img.onerror = () => resolve(ev.target.result);
+          img.onload = () => {
+            const scale = Math.min(1, maxSize / Math.max(img.width || maxSize, img.height || maxSize));
+            const w = Math.max(1, Math.round((img.width || maxSize) * scale));
+            const h = Math.max(1, Math.round((img.height || maxSize) * scale));
+            const canvas = document.createElement("canvas");
+            canvas.width = w;
+            canvas.height = h;
+            const ctx = canvas.getContext("2d");
+            ctx.drawImage(img, 0, 0, w, h);
+            resolve(canvas.toDataURL("image/jpeg", quality));
+          };
+          img.src = ev.target.result;
+        };
+        reader.readAsDataURL(file);
+      });
+    }
+
+    document.getElementById("reg-photo").addEventListener("change", async (e) => {
       const file = e.target.files && e.target.files[0];
       if (!file) return;
-      const reader = new FileReader();
-      reader.onload = (ev) => {
-        regPhotoDataUrl = ev.target.result;
-        const box = document.getElementById("reg-photo-preview-box");
-        box.innerHTML = `<img src="${regPhotoDataUrl}" alt="รูปถ่ายหน้าตรง" class="w-full h-full object-cover" />`;
-      };
-      reader.readAsDataURL(file);
+      regPhotoDataUrl = await compressImageToDataUrl(file, 240, 0.78);
+      const box = document.getElementById("reg-photo-preview-box");
+      box.innerHTML = `<img src="${regPhotoDataUrl}" alt="รูปถ่ายหน้าตรง" class="w-full h-full object-cover" />`;
     });
 
     document.getElementById("register-form").addEventListener("submit", async (e) => {
@@ -3209,7 +3241,7 @@
             <td class="px-3 py-2.5">
               <div class="flex items-center gap-2.5">
                 ${mem.photo
-                  ? `<img src="${mem.photo}" alt="${mem.fullName || mem.id}" class="w-8 h-8 rounded-full object-cover border border-slate-200 shrink-0" />`
+                  ? `<img src="${normalizePhotoUrl(mem.photo)}" alt="${mem.fullName || mem.id}" onerror="this.style.display='none';this.nextElementSibling.style.display='flex';" class="w-8 h-8 rounded-full object-cover border border-slate-200 shrink-0" /><div style="display:none" class="w-8 h-8 rounded-full bg-emerald-100 text-emerald-700 font-bold items-center justify-center text-xs shrink-0">${(mem.fullName || mem.id).charAt(0)}</div>`
                   : `<div class="w-8 h-8 rounded-full bg-emerald-100 text-emerald-700 font-bold flex items-center justify-center text-xs shrink-0">${(mem.fullName || mem.id).charAt(0)}</div>`}
                 <div>
                   <div class="font-semibold text-slate-900 text-xs">${mem.prefix || ""} ${mem.fullName || mem.id}</div>
