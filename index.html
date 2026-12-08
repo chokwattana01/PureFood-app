@@ -2886,13 +2886,14 @@
     function renderThaiDatePicker(isoVal, onChangeExpr, extraClass = "") {
       const thaiText = isoDateToThai(isoVal);
       return `
-        <div class="relative inline-flex items-center justify-between w-full px-2 py-1.5 border border-slate-200 rounded-lg bg-white hover:border-emerald-400 transition cursor-pointer ${extraClass}"
-          onclick="const inp=this.querySelector('input[type=date]'); if(inp.showPicker){try{inp.showPicker();}catch(e){inp.focus();}}else{inp.focus();}">
-          <span class="text-[11px] font-semibold text-slate-700 pointer-events-none select-none">${thaiText}</span>
-          <i data-lucide="calendar" class="w-3.5 h-3.5 text-slate-400 shrink-0 pointer-events-none"></i>
-          <input type="date" value="${isoVal}" onchange="${onChangeExpr}"
-            class="absolute inset-0 w-full h-full opacity-0 cursor-pointer" />
-        </div>
+        <label class="relative inline-flex items-center justify-between w-full px-2 py-1.5 border border-slate-200 rounded-lg bg-white hover:border-emerald-400 transition cursor-pointer ${extraClass}">
+          <span class="thai-date-label text-[11px] font-semibold text-slate-700 select-none">${thaiText}</span>
+          <i data-lucide="calendar" class="w-3.5 h-3.5 text-slate-400 shrink-0"></i>
+          <input type="date" value="${isoVal}"
+            onclick="if(this.showPicker){try{this.showPicker();}catch(e){}}"
+            onchange="const lbl=this.parentElement.querySelector('.thai-date-label'); if(lbl&&this.value){lbl.textContent=isoDateToThai(this.value);} ${onChangeExpr}"
+            class="absolute inset-0 w-full h-full opacity-0 cursor-pointer z-10" />
+        </label>
       `;
     }
 
