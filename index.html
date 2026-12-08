@@ -9,8 +9,31 @@
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
   <style>
     @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Sarabun:wght@400;500;600;700&display=swap');
+    html {
+      scroll-behavior: smooth;
+    }
     body {
       font-family: 'Sarabun', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+    }
+    @keyframes tabFadeIn {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .tab-panel:not(.hidden) {
+      animation: tabFadeIn 0.22s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+    @keyframes modalPop {
+      from { opacity: 0; transform: scale(0.96); }
+      to { opacity: 1; transform: scale(1); }
+    }
+    .loading-card-pop {
+      animation: modalPop 0.18s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+    button {
+      transition: transform 0.12s ease, background-color 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease, opacity 0.18s ease;
+    }
+    button:active:not(:disabled) {
+      transform: scale(0.98);
     }
     .a4-page {
       background: white;
@@ -57,6 +80,21 @@
 <body class="bg-slate-50 text-slate-800 antialiased min-h-screen">
 
   <!-- Toast Container -->
+  <!-- Global Loading Popup Overlay -->
+  <div id="global-loading-modal" class="hidden fixed inset-0 z-[90] bg-slate-900/45 backdrop-blur-sm flex items-center justify-center p-4 no-print">
+    <div class="loading-card-pop bg-white rounded-2xl shadow-2xl border border-slate-100 px-6 py-5 max-w-xs w-full flex flex-col items-center text-center gap-3">
+      <div class="relative w-12 h-12 flex items-center justify-center">
+        <div class="absolute inset-0 rounded-full border-4 border-emerald-100"></div>
+        <div class="absolute inset-0 rounded-full border-4 border-emerald-600 border-t-transparent animate-spin"></div>
+        <i data-lucide="loader" class="w-5 h-5 text-emerald-600 animate-pulse"></i>
+      </div>
+      <div>
+        <div id="loading-title" class="text-sm font-bold text-slate-900">กำลังโหลดข้อมูล...</div>
+        <div id="loading-sub" class="text-xs text-slate-500 mt-1">กรุณารอสักครู่ ระบบกำลังซิงก์กับ Google Sheet</div>
+      </div>
+    </div>
+  </div>
+
   <div id="toast-container" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 max-w-sm no-print"></div>
 
   <!-- Login Screen -->
@@ -526,17 +564,26 @@
         </div>
       </section>
 
-      <!-- TAB 2: RECIPES -->
+      <!-- TAB 2: RECIPES (CATALOG + CART) -->
       <section id="tab-recipes" class="tab-panel hidden space-y-6">
         <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
-            <h2 class="text-lg font-bold text-slate-900">คลังสูตรเมนูอาหาร (Recipe Master)</h2>
-            <p class="text-xs text-slate-500 mt-0.5">กำหนดวัตถุดิบ (รวมถึงเครื่องปรุง) และหน่วยนับมาตรฐาน เพื่อดึงไปคำนวณในหน้าจัดซื้ออัตโนมัติ</p>
+            <h2 class="text-lg font-bold text-slate-900 flex items-center gap-2">
+              <i data-lucide="book-open" class="w-5 h-5 text-emerald-600"></i>
+              แคตตาล็อกสูตรเมนูอาหาร (เลือกจัดลงตะกร้า)
+            </h2>
+            <p class="text-xs text-slate-500 mt-0.5">เลือกเมนูที่ต้องการลงตะกร้า พร้อมดูประวัติว่าเคยใช้ไปแล้วกี่วัน จากนั้นกด "ถัดไป" เพื่อส่งเข้าหน้าระบบจัดซื้อทันที</p>
           </div>
-          <button id="btn-add-recipe" class="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold shadow-sm transition shrink-0">
-            <i data-lucide="plus-circle" class="w-4 h-4"></i>
-            <span>สร้างสูตรเมนูใหม่</span>
-          </button>
+          <div class="flex flex-wrap items-center gap-2 shrink-0">
+            <button type="button" id="btn-import-recipes" class="flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 text-xs sm:text-sm font-semibold transition">
+              <i data-lucide="file-spreadsheet" class="w-4 h-4 text-emerald-600"></i>
+              <span>นำเข้าจาก Google Sheet นอก</span>
+            </button>
+            <button id="btn-add-recipe" class="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold shadow-sm transition">
+              <i data-lucide="plus-circle" class="w-4 h-4"></i>
+              <span>สร้างสูตรเมนูใหม่</span>
+            </button>
+          </div>
         </div>
 
         <!-- Search & Category Pills -->
@@ -548,8 +595,61 @@
           </div>
         </div>
 
-        <!-- Recipe Cards Grid -->
-        <div id="recipes-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5"></div>
+        <!-- Catalog + Slot Cart Split Layout -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+          <!-- Left: Draggable Recipe Catalog Grid -->
+          <div class="lg:col-span-5">
+            <div class="text-[11px] text-slate-500 mb-2 flex items-center gap-1.5">
+              <i data-lucide="grip-vertical" class="w-3.5 h-3.5 text-emerald-600"></i>
+              <span>ลากการ์ดเมนูไปวางในช่องฝั่งขวา หรือกดปุ่ม <strong>+ เลือกใส่ช่อง</strong> ได้เลย</span>
+            </div>
+            <div id="recipes-grid" class="grid grid-cols-1 gap-3.5 max-h-[820px] overflow-y-auto pr-1"></div>
+          </div>
+
+          <!-- Right: Structured Drag & Drop Slot Cart -->
+          <div class="lg:col-span-7 lg:sticky lg:top-20 bg-white rounded-2xl border-2 border-emerald-200 shadow-md overflow-hidden">
+            <div class="bg-gradient-to-r from-emerald-700 to-teal-700 text-white px-5 py-3.5 flex flex-wrap items-center justify-between gap-2">
+              <div class="flex items-center gap-2">
+                <i data-lucide="shopping-basket" class="w-5 h-5 text-emerald-200"></i>
+                <div>
+                  <h3 class="font-bold text-sm">ตะกร้าจัดตารางเมนูอาหาร (ลากวางหรือกดเลือก)</h3>
+                  <p class="text-[11px] text-emerald-100">ของคาว 6 มื้อ • ของหวาน 2 มื้อ • ผลไม้ 1 เมนู • เมนูพิเศษไม่จำกัด</p>
+                </div>
+              </div>
+              <span id="cart-count-badge" class="px-2.5 py-1 rounded-full bg-white/20 text-white text-xs font-bold">0 เมนู</span>
+            </div>
+
+            <div class="p-4 space-y-4">
+              <!-- Send Mode -->
+              <div class="bg-slate-50 border border-slate-200 rounded-xl p-2.5 flex items-center justify-end">
+                <div class="flex items-center gap-4 text-[11px]">
+                  <label class="flex items-center gap-1.5 text-slate-700 cursor-pointer">
+                    <input type="radio" name="cart-send-mode" value="replace" checked class="accent-emerald-600" />
+                    <span>จัดเป็นรอบใหม่ (แทนที่เดิม)</span>
+                  </label>
+                  <label class="flex items-center gap-1.5 text-slate-700 cursor-pointer">
+                    <input type="radio" name="cart-send-mode" value="append" class="accent-emerald-600" />
+                    <span>เพิ่มต่อท้าย</span>
+                  </label>
+                </div>
+              </div>
+
+              <!-- Structured Slot Sections -->
+              <div id="recipe-cart-items" class="space-y-4 max-h-[540px] overflow-y-auto pr-1"></div>
+
+              <!-- Cart Footer & Next Button -->
+              <div class="pt-3 border-t border-slate-200 flex flex-wrap items-center justify-between gap-2">
+                <button type="button" id="btn-clear-cart" class="px-3.5 py-2.5 rounded-xl border border-slate-300 hover:bg-slate-50 text-slate-600 text-xs font-semibold transition">
+                  ล้างช่องทั้งหมด
+                </button>
+                <button type="button" id="btn-cart-next" class="flex-1 sm:flex-none flex items-center justify-center gap-2 px-6 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:bg-slate-300 disabled:cursor-not-allowed text-white text-sm font-bold shadow-md shadow-emerald-600/20 transition">
+                  <span>ถัดไป: ส่งเข้าระบบจัดซื้อ</span>
+                  <i data-lucide="arrow-right" class="w-4 h-4"></i>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
       </section>
 
       <!-- TAB 3: PROCUREMENT -->
@@ -1007,6 +1107,39 @@
     </div>
   </div>
 
+  <!-- Modal: Import Recipes from External Google Sheet -->
+  <div id="modal-import-recipes" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4 no-print">
+    <div class="loading-card-pop bg-white rounded-2xl shadow-xl w-full max-w-md p-6">
+      <div class="flex items-center justify-between mb-3">
+        <h3 class="font-bold text-slate-900 flex items-center gap-2 text-base">
+          <i data-lucide="file-spreadsheet" class="w-5 h-5 text-emerald-600"></i>
+          นำเข้าสูตรอาหารจาก Google Sheet นอก
+        </h3>
+        <button type="button" class="close-modal text-slate-400 hover:text-slate-600"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+      <div class="bg-emerald-50 border border-emerald-200 rounded-xl p-3 text-xs text-emerald-900 mb-4 space-y-1">
+        <div class="font-bold">รูปแบบคอลัมน์ใน Sheet นอก (A | B | C):</div>
+        <div>• <strong>คอลัมน์ A</strong>: ชื่อเมนู (เช่น แกงเขียวหวานไก่)</div>
+        <div>• <strong>คอลัมน์ B</strong>: หมวดหมู่ (เมนูแกง, เมนูต้ม, เมนูผัด, ของหวาน, ผลไม้, เมนูพิเศษ)</div>
+        <div>• <strong>คอลัมน์ C</strong>: รายชื่อวัตถุดิบ คั่นด้วยเครื่องหมาย <code>,</code> (เช่น ไก่ชิ้น, มะเขือเปราะ, พริกแกงเขียวหวาน)</div>
+      </div>
+      <form id="form-import-recipes" class="space-y-3">
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">ลิงก์ Google Sheet (หรือ Spreadsheet ID) *</label>
+          <input type="text" id="import-sheet-url" required placeholder="https://docs.google.com/spreadsheets/d/..." class="w-full px-3 py-2 border border-slate-300 rounded-xl text-xs outline-none focus:ring-2 focus:ring-emerald-500" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">ชื่อแท็บชีต (เว้นว่างไว้ = ดึงจากแท็บแรกอัตโนมัติ)</label>
+          <input type="text" id="import-sheet-tab" placeholder="เช่น สูตรอาหาร หรือ ชีต1" class="w-full px-3 py-2 border border-slate-300 rounded-xl text-xs outline-none focus:ring-2 focus:ring-emerald-500" />
+        </div>
+        <div class="pt-2 flex justify-end gap-2">
+          <button type="button" class="close-modal px-4 py-2 rounded-xl border border-slate-300 text-xs font-semibold text-slate-700 hover:bg-slate-50">ยกเลิก</button>
+          <button type="submit" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold">ดึงสูตรอาหารเข้ามาเลย</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
   <!-- Modal: A4 Print Preview & Download -->
   <div id="modal-print-a4" class="hidden fixed inset-0 z-50 bg-slate-900/70 backdrop-blur-sm flex flex-col p-3 sm:p-6 no-print">
     <div class="bg-white rounded-2xl shadow-2xl w-full max-w-4xl mx-auto flex flex-col max-h-full overflow-hidden">
@@ -1235,15 +1368,15 @@
     }
 
     let procurementRows = [
-      { id: "row_1", type: "savory", date: "7 ธ.ค. 69", meal: "มื้อเย็น", recipe1Id: "rec_1", recipe2Id: "rec_4", items1: createMealFromRecipe("rec_1"), items2: createMealFromRecipe("rec_4") },
-      { id: "row_2", type: "savory", date: "8 ธ.ค. 69", meal: "มื้อเช้า", recipe1Id: "rec_2", recipe2Id: "rec_5", items1: createMealFromRecipe("rec_2"), items2: createMealFromRecipe("rec_5") },
-      { id: "row_3", type: "savory", date: "8 ธ.ค. 69", meal: "มื้อกลางวัน", recipe1Id: "rec_3", recipe2Id: "rec_6", items1: createMealFromRecipe("rec_3"), items2: createMealFromRecipe("rec_6") },
-      { id: "row_4", type: "savory", date: "8 ธ.ค. 69", meal: "มื้อเย็น", recipe1Id: "", recipe2Id: "", items1: [], items2: [] },
-      { id: "row_5", type: "savory", date: "9 ธ.ค. 69", meal: "มื้อเช้า", recipe1Id: "", recipe2Id: "", items1: [], items2: [] },
-      { id: "row_6", type: "savory", date: "9 ธ.ค. 69", meal: "มื้อกลางวัน", recipe1Id: "", recipe2Id: "", items1: [], items2: [] },
-      { id: "row_7", type: "dessert", date: "8 ธ.ค. 69", meal: "มื้อกลางวัน", recipe1Id: "rec_7", recipe2Id: "", items1: createMealFromRecipe("rec_7"), items2: [] },
-      { id: "row_8", type: "dessert", date: "9 ธ.ค. 69", meal: "มื้อกลางวัน", recipe1Id: "rec_7", recipe2Id: "", items1: createMealFromRecipe("rec_7"), items2: [] },
-      { id: "row_9", type: "fruit", date: "9 ธ.ค. 69", meal: "มื้อเย็น", recipe1Id: "rec_8", recipe2Id: "", items1: createMealFromRecipe("rec_8"), items2: [] }
+      { id: "row_1", type: "savory", date: "07/12/2569", meal: "มื้อเย็น", recipe1Id: "rec_1", recipe2Id: "rec_4", items1: createMealFromRecipe("rec_1"), items2: createMealFromRecipe("rec_4") },
+      { id: "row_2", type: "savory", date: "08/12/2569", meal: "มื้อเช้า", recipe1Id: "rec_2", recipe2Id: "rec_5", items1: createMealFromRecipe("rec_2"), items2: createMealFromRecipe("rec_5") },
+      { id: "row_3", type: "savory", date: "08/12/2569", meal: "มื้อกลางวัน", recipe1Id: "rec_3", recipe2Id: "rec_6", items1: createMealFromRecipe("rec_3"), items2: createMealFromRecipe("rec_6") },
+      { id: "row_4", type: "savory", date: "08/12/2569", meal: "มื้อเย็น", recipe1Id: "", recipe2Id: "", items1: [], items2: [] },
+      { id: "row_5", type: "savory", date: "09/12/2569", meal: "มื้อเช้า", recipe1Id: "", recipe2Id: "", items1: [], items2: [] },
+      { id: "row_6", type: "savory", date: "09/12/2569", meal: "มื้อกลางวัน", recipe1Id: "", recipe2Id: "", items1: [], items2: [] },
+      { id: "row_7", type: "dessert", date: "08/12/2569", meal: "มื้อกลางวัน", recipe1Id: "rec_7", recipe2Id: "", items1: createMealFromRecipe("rec_7"), items2: [] },
+      { id: "row_8", type: "dessert", date: "09/12/2569", meal: "มื้อกลางวัน", recipe1Id: "rec_7", recipe2Id: "", items1: createMealFromRecipe("rec_7"), items2: [] },
+      { id: "row_9", type: "fruit", date: "09/12/2569", meal: "มื้อเย็น", recipe1Id: "rec_8", recipe2Id: "", items1: createMealFromRecipe("rec_8"), items2: [] }
     ];
 
     // รายการสั่งซื้อเพิ่มเติมประจำรอบ (บรรจุภัณฑ์ / วัสดุประกอบเลี้ยง / เครื่องปรุงสั่งเพิ่มนอกเหนือจากสูตร)
@@ -1301,20 +1434,31 @@
 
     // ประวัติเมนูที่ใช้ไปแล้วเรียงตามวันที่ (sortableDate ใช้เรียงลำดับ YYYY-MM-DD)
     let menuUsageHistory = [
-      { id: "mh_1", sortDate: "2026-12-04", date: "4 ธ.ค. 69", meal: "มื้อเช้า", typeLabel: "ของคาว", menus: ["ต้มจืดโบราณไก่บด", "ผัดกะหล่ำปลีไก่ชิ้น"], cost: 1180, round: "รอบ 4 - 6 ธ.ค. 69" },
-      { id: "mh_2", sortDate: "2026-12-04", date: "4 ธ.ค. 69", meal: "มื้อกลางวัน", typeLabel: "ของหวาน", menus: ["เฉาก๋วย"], cost: 250, round: "รอบ 4 - 6 ธ.ค. 69" },
-      { id: "mh_2b", sortDate: "2026-12-05", date: "5 ธ.ค. 69", meal: "มื้อกลางวัน", typeLabel: "ของหวาน", menus: ["เฉาก๋วย"], cost: 250, round: "รอบ 4 - 6 ธ.ค. 69" },
-      { id: "mh_3", sortDate: "2026-12-05", date: "5 ธ.ค. 69", meal: "มื้อเย็น", typeLabel: "ของคาว", menus: ["ต้มจืดวุ้นเส้นเห็ดหูหนู", "ผัดคะน้าไก่ชิ้น"], cost: 1320, round: "รอบ 4 - 6 ธ.ค. 69" },
-      { id: "mh_4", sortDate: "2026-12-06", date: "6 ธ.ค. 69", meal: "มื้อกลางวัน", typeLabel: "ผลไม้", menus: ["แตงโมสด"], cost: 270, round: "รอบ 4 - 6 ธ.ค. 69" },
-      { id: "mh_5", sortDate: "2026-12-06", date: "6 ธ.ค. 69", meal: "มื้อเย็น", typeLabel: "เมนูพิเศษ", menus: ["ไข่เจียวสมุนไพร"], cost: 630, round: "รอบ 4 - 6 ธ.ค. 69" },
-      { id: "mh_6", sortDate: "2026-12-07", date: "7 ธ.ค. 69", meal: "มื้อเย็น", typeLabel: "ของคาว", menus: ["แกงเผ็ดฟักไก่สับ", "ผัดกะเพราถั่วฝักยาวไก่ชิ้น"], cost: 1190, round: "รอบ 7 - 9 ธ.ค. 69" },
-      { id: "mh_7", sortDate: "2026-12-08", date: "8 ธ.ค. 69", meal: "มื้อกลางวัน", typeLabel: "ของหวาน", menus: ["เฉาก๋วย"], cost: 250, round: "รอบ 7 - 9 ธ.ค. 69" },
-      { id: "mh_8", sortDate: "2026-12-09", date: "9 ธ.ค. 69", meal: "มื้อกลางวัน", typeLabel: "ของหวาน", menus: ["เฉาก๋วย"], cost: 250, round: "รอบ 7 - 9 ธ.ค. 69" }
+      { id: "mh_1", sortDate: "2026-12-04", date: "04/12/2569", meal: "มื้อเช้า", typeLabel: "ของคาว", menus: ["ต้มจืดโบราณไก่บด", "ผัดกะหล่ำปลีไก่ชิ้น"], cost: 1180, round: "รอบ 4 - 6 ธ.ค. 69" },
+      { id: "mh_2", sortDate: "2026-12-04", date: "04/12/2569", meal: "มื้อกลางวัน", typeLabel: "ของหวาน", menus: ["เฉาก๋วย"], cost: 250, round: "รอบ 4 - 6 ธ.ค. 69" },
+      { id: "mh_2b", sortDate: "2026-12-05", date: "05/12/2569", meal: "มื้อกลางวัน", typeLabel: "ของหวาน", menus: ["เฉาก๋วย"], cost: 250, round: "รอบ 4 - 6 ธ.ค. 69" },
+      { id: "mh_3", sortDate: "2026-12-05", date: "05/12/2569", meal: "มื้อเย็น", typeLabel: "ของคาว", menus: ["ต้มจืดวุ้นเส้นเห็ดหูหนู", "ผัดคะน้าไก่ชิ้น"], cost: 1320, round: "รอบ 4 - 6 ธ.ค. 69" },
+      { id: "mh_4", sortDate: "2026-12-06", date: "06/12/2569", meal: "มื้อกลางวัน", typeLabel: "ผลไม้", menus: ["แตงโมสด"], cost: 270, round: "รอบ 4 - 6 ธ.ค. 69" },
+      { id: "mh_5", sortDate: "2026-12-06", date: "06/12/2569", meal: "มื้อเย็น", typeLabel: "เมนูพิเศษ", menus: ["ไข่เจียวสมุนไพร"], cost: 630, round: "รอบ 4 - 6 ธ.ค. 69" },
+      { id: "mh_6", sortDate: "2026-12-07", date: "07/12/2569", meal: "มื้อเย็น", typeLabel: "ของคาว", menus: ["แกงเผ็ดฟักไก่สับ", "ผัดกะเพราถั่วฝักยาวไก่ชิ้น"], cost: 1190, round: "รอบ 7 - 9 ธ.ค. 69" },
+      { id: "mh_7", sortDate: "2026-12-08", date: "08/12/2569", meal: "มื้อกลางวัน", typeLabel: "ของหวาน", menus: ["เฉาก๋วย"], cost: 250, round: "รอบ 7 - 9 ธ.ค. 69" },
+      { id: "mh_8", sortDate: "2026-12-09", date: "09/12/2569", meal: "มื้อกลางวัน", typeLabel: "ของหวาน", menus: ["เฉาก๋วย"], cost: 250, round: "รอบ 7 - 9 ธ.ค. 69" }
     ];
 
     function parseThaiDateToSortKey(thDate) {
+      const s = (thDate || "").trim();
+      if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s;
+      const slash = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{2,4})$/);
+      if (slash) {
+        const d = slash[1].padStart(2, "0");
+        const m = slash[2].padStart(2, "0");
+        let yNum = parseInt(slash[3], 10);
+        if (yNum < 100) yNum += 2500;
+        const y = yNum > 2400 ? yNum - 543 : yNum;
+        return `${y}-${m}-${d}`;
+      }
       const months = { "ม.ค.": "01", "ก.พ.": "02", "มี.ค.": "03", "เม.ย.": "04", "พ.ค.": "05", "มิ.ย.": "06", "ก.ค.": "07", "ส.ค.": "08", "ก.ย.": "09", "ต.ค.": "10", "พ.ย.": "11", "ธ.ค.": "12" };
-      const parts = (thDate || "").trim().split(/\s+/);
+      const parts = s.split(/\s+/);
       if (parts.length >= 3) {
         const d = parts[0].padStart(2, "0");
         const m = months[parts[1]] || "12";
@@ -1370,6 +1514,20 @@
     }
 
     // --- HELPERS ---
+    function showLoading(title = "กำลังดำเนินการ...", sub = "กรุณารอสักครู่ ระบบกำลังซิงก์ข้อมูลกับ Google Sheet") {
+      const el = document.getElementById("global-loading-modal");
+      const t = document.getElementById("loading-title");
+      const s = document.getElementById("loading-sub");
+      if (t) t.textContent = title;
+      if (s) s.textContent = sub;
+      if (el) el.classList.remove("hidden");
+    }
+
+    function hideLoading() {
+      const el = document.getElementById("global-loading-modal");
+      if (el) el.classList.add("hidden");
+    }
+
     function showToast(msg, type = "success") {
       const container = document.getElementById("toast-container");
       const el = document.createElement("div");
@@ -1510,6 +1668,20 @@
       const badge = document.getElementById("header-user-badge");
       if (badge) badge.textContent = `${currentUser.id} (${role.name})`;
 
+      const apiBtn = document.getElementById("btn-open-api-modal");
+      if (apiBtn) {
+        const isAdmin = currentUser && currentUser.roleId === "admin";
+        apiBtn.disabled = !isAdmin;
+        apiBtn.classList.toggle("cursor-pointer", isAdmin);
+        apiBtn.classList.toggle("hover:bg-emerald-50", isAdmin);
+        apiBtn.classList.toggle("cursor-default", !isAdmin);
+        apiBtn.title = isAdmin ? "ตั้งค่าการเชื่อมต่อ Google Apps Script API" : "สถานะการเชื่อมต่อ Google Sheet";
+      }
+      const secBtn = document.getElementById("btn-open-security");
+      if (secBtn) {
+        secBtn.classList.toggle("md:hidden", !role.permissions.includes("security"));
+      }
+
       let firstAllowed = null;
       document.querySelectorAll(".nav-tab").forEach(btn => {
         const tabId = btn.dataset.tab;
@@ -1537,6 +1709,10 @@
       const err = document.getElementById("login-error");
 
       let user = null;
+      if (GAS_API_URL) {
+        showLoading("กำลังเข้าสู่ระบบ...", "กำลังตรวจสอบบัญชีและดึงข้อมูลล่าสุดจาก Google Sheet");
+      }
+      try {
       if (GAS_API_URL) {
         const res = await gasPost({ action: "login", id, pass });
         if (res && res.status === "ok" && res.user) {
@@ -1582,6 +1758,9 @@
       } else {
         err.textContent = "User ID หรือ Password ไม่ถูกต้อง";
         err.classList.remove("hidden");
+      }
+      } finally {
+        hideLoading();
       }
     });
 
@@ -1692,7 +1871,13 @@
       };
       membersList.push(newMemObj);
       if (typeof GAS_API_URL !== "undefined" && GAS_API_URL) {
-        const regRes = await gasPost({ action: "registerMember", member: newMemObj });
+        showLoading("กำลังสมัครสมาชิก...", "กำลังอัปโหลดรูปถ่ายและส่งข้อมูลให้ผู้ดูแลระบบ");
+        let regRes = null;
+        try {
+          regRes = await gasPost({ action: "registerMember", member: newMemObj });
+        } finally {
+          hideLoading();
+        }
         if (!regRes || regRes.status !== "ok") {
           showToast("บันทึกการสมัครขึ้น Google Sheet ไม่สำเร็จ: " + ((regRes && regRes.message) || "กรุณาตรวจสอบการเชื่อมต่อ API"), "error");
         }
@@ -1901,6 +2086,7 @@
       btn.addEventListener("click", () => {
         document.getElementById("modal-ingredient").classList.add("hidden");
         document.getElementById("modal-recipe").classList.add("hidden");
+        document.getElementById("modal-import-recipes")?.classList.add("hidden");
       });
     });
 
@@ -1926,8 +2112,313 @@
       renderDashboard();
     });
 
-    // --- TAB 2: RECIPES ---
+    // --- TAB 2: RECIPES (CATALOG + CART + USAGE BADGE) ---
     const RECIPE_CATS = ["ทั้งหมด", "เมนูแกง", "เมนูต้ม", "เมนูผัด", "ของหวาน", "ผลไม้", "เมนูพิเศษ"];
+    let cartSlots = null;
+
+    function initCartSlots(startIso) {
+      const baseIso = startIso || new Date().toISOString().slice(0, 10);
+      const savoryMeals = ["มื้อเย็น", "มื้อเช้า", "มื้อกลางวัน", "มื้อเย็น", "มื้อเช้า", "มื้อกลางวัน"];
+      const savoryOffsets = [0, 1, 1, 1, 2, 2];
+      cartSlots = {
+        savory: savoryMeals.map((meal, i) => ({
+          isoDate: addDaysToIso(baseIso, savoryOffsets[i]),
+          meal,
+          recipe1Id: "",
+          recipe2Id: ""
+        })),
+        dessert: [0, 1].map(i => ({
+          isoDate: addDaysToIso(baseIso, 1 + i),
+          meal: "มื้อกลางวัน",
+          recipe1Id: ""
+        })),
+        fruit: [{
+          isoDate: addDaysToIso(baseIso, 0),
+          meal: "มื้อเย็น",
+          recipe1Id: ""
+        }],
+        special: [{
+          isoDate: addDaysToIso(baseIso, 0),
+          meal: "มื้อเย็น",
+          recipe1Id: ""
+        }]
+      };
+    }
+
+    function addDaysToIso(isoStr, days) {
+      const base = isoStr && /^\d{4}-\d{2}-\d{2}$/.test(isoStr) ? new Date(isoStr + "T00:00:00") : new Date();
+      base.setDate(base.getDate() + days);
+      const y = base.getFullYear();
+      const m = String(base.getMonth() + 1).padStart(2, "0");
+      const d = String(base.getDate()).padStart(2, "0");
+      return `${y}-${m}-${d}`;
+    }
+
+    function getRecipeUsageStats(recipeName) {
+      const matches = menuUsageHistory.filter(h => Array.isArray(h.menus) && h.menus.includes(recipeName));
+      if (matches.length === 0) return { daysCount: 0, lastDate: "", daysAgo: null };
+      const uniqueDates = new Set(matches.map(m => m.sortDate || m.date));
+      const sorted = [...matches].sort((a, b) => String(b.sortDate || "").localeCompare(String(a.sortDate || "")));
+      const latest = sorted[0];
+      let daysAgo = null;
+      if (latest.sortDate && /^\d{4}-\d{2}-\d{2}$/.test(latest.sortDate)) {
+        const today = new Date();
+        today.setHours(0, 0, 0, 0);
+        const d = new Date(latest.sortDate + "T00:00:00");
+        daysAgo = Math.round((today - d) / (1000 * 60 * 60 * 24));
+      }
+      return { daysCount: uniqueDates.size, lastDate: latest.date, daysAgo };
+    }
+
+    function countFilledCartMenus() {
+      if (!cartSlots) return 0;
+      let n = 0;
+      cartSlots.savory.forEach(s => { if (s.recipe1Id) n++; if (s.recipe2Id) n++; });
+      cartSlots.dessert.forEach(s => { if (s.recipe1Id) n++; });
+      cartSlots.fruit.forEach(s => { if (s.recipe1Id) n++; });
+      cartSlots.special.forEach(s => { if (s.recipe1Id) n++; });
+      return n;
+    }
+
+    function isRecipeInCart(recId) {
+      if (!cartSlots) return 0;
+      let c = 0;
+      cartSlots.savory.forEach(s => { if (s.recipe1Id === recId) c++; if (s.recipe2Id === recId) c++; });
+      cartSlots.dessert.forEach(s => { if (s.recipe1Id === recId) c++; });
+      cartSlots.fruit.forEach(s => { if (s.recipe1Id === recId) c++; });
+      cartSlots.special.forEach(s => { if (s.recipe1Id === recId) c++; });
+      return c;
+    }
+
+    function onRecipeDragStart(ev, recId) {
+      ev.dataTransfer.setData("text/plain", recId);
+      ev.dataTransfer.effectAllowed = "copy";
+    }
+
+    function onSlotDragOver(ev) {
+      ev.preventDefault();
+      ev.currentTarget.classList.add("ring-2", "ring-emerald-500", "bg-emerald-50");
+    }
+
+    function onSlotDragLeave(ev) {
+      ev.currentTarget.classList.remove("ring-2", "ring-emerald-500", "bg-emerald-50");
+    }
+
+    function onSlotDrop(ev, group, idx, field) {
+      ev.preventDefault();
+      ev.currentTarget.classList.remove("ring-2", "ring-emerald-500", "bg-emerald-50");
+      const recId = ev.dataTransfer.getData("text/plain");
+      const rec = recipes.find(r => r.id === recId);
+      if (!rec) return;
+
+      const allowed = {
+        "savory:recipe1Id": ["เมนูแกง", "เมนูต้ม"],
+        "savory:recipe2Id": ["เมนูผัด"],
+        "dessert:recipe1Id": ["ของหวาน"],
+        "fruit:recipe1Id": ["ผลไม้"],
+        "special:recipe1Id": ["เมนูพิเศษ"]
+      }[`${group}:${field}`] || [];
+
+      if (!allowed.includes(rec.category)) {
+        showToast(`ช่องนี้สำหรับ "${allowed.join(" / ")}" ครับ (เมนูที่ลากมาคือ ${rec.category})`, "warning");
+        return;
+      }
+      cartSlots[group][idx][field] = recId;
+      renderRecipes();
+      showToast(`วาง "${rec.name}" ลงช่องเรียบร้อย`);
+    }
+
+    function clearCartSlot(group, idx, field) {
+      if (!cartSlots || !cartSlots[group] || !cartSlots[group][idx]) return;
+      cartSlots[group][idx][field] = "";
+      renderRecipes();
+    }
+
+    function updateCartSlotMeta(group, idx, key, val) {
+      if (!cartSlots || !cartSlots[group] || !cartSlots[group][idx]) return;
+      cartSlots[group][idx][key] = val;
+    }
+
+    function addSpecialCartRow() {
+      if (!cartSlots) initCartSlots();
+      const baseIso = new Date().toISOString().slice(0, 10);
+      cartSlots.special.push({ isoDate: baseIso, meal: "มื้อเย็น", recipe1Id: "" });
+      renderRecipes();
+    }
+
+    function removeSpecialCartRow(idx) {
+      if (!cartSlots) return;
+      if (cartSlots.special.length <= 1) {
+        cartSlots.special[0].recipe1Id = "";
+      } else {
+        cartSlots.special.splice(idx, 1);
+      }
+      renderRecipes();
+    }
+
+    function addToRecipeCart(recId) {
+      if (!cartSlots) initCartSlots();
+      const rec = recipes.find(r => r.id === recId);
+      if (!rec) return;
+      let placed = false;
+      if (rec.category === "เมนูแกง" || rec.category === "เมนูต้ม") {
+        const slot = cartSlots.savory.find(s => !s.recipe1Id);
+        if (slot) { slot.recipe1Id = recId; placed = true; }
+      } else if (rec.category === "เมนูผัด") {
+        const slot = cartSlots.savory.find(s => !s.recipe2Id);
+        if (slot) { slot.recipe2Id = recId; placed = true; }
+      } else if (rec.category === "ของหวาน") {
+        const slot = cartSlots.dessert.find(s => !s.recipe1Id);
+        if (slot) { slot.recipe1Id = recId; placed = true; }
+      } else if (rec.category === "ผลไม้") {
+        const slot = cartSlots.fruit.find(s => !s.recipe1Id);
+        if (slot) { slot.recipe1Id = recId; placed = true; }
+      } else if (rec.category === "เมนูพิเศษ") {
+        const slot = cartSlots.special.find(s => !s.recipe1Id);
+        if (slot) { slot.recipe1Id = recId; placed = true; }
+        else {
+          const baseIso = new Date().toISOString().slice(0, 10);
+          cartSlots.special.push({ isoDate: baseIso, meal: "มื้อเย็น", recipe1Id: recId });
+          placed = true;
+        }
+      }
+      if (!placed) {
+        showToast(`ช่องสำหรับ "${rec.category}" เต็มหมดแล้ว (ลากวางทับช่องเดิมหรือกด × ล้างช่องก่อนได้ครับ)`, "warning");
+        return;
+      }
+      renderRecipes();
+      showToast(`ใส่ "${rec.name}" ลงช่องว่างถัดไปเรียบร้อย`);
+    }
+
+    function renderDropSlotBox(group, idx, field, recId, placeholder) {
+      const rec = recId ? recipes.find(r => r.id === recId) : null;
+      if (rec) {
+        return `
+          <div ondragover="onSlotDragOver(event)" ondragleave="onSlotDragLeave(event)" ondrop="onSlotDrop(event,'${group}',${idx},'${field}')"
+            class="flex items-center justify-between gap-1.5 px-2.5 py-1.5 rounded-lg bg-emerald-50 border border-emerald-300 text-xs transition">
+            <span class="font-semibold text-emerald-900 truncate">${rec.name}</span>
+            <button type="button" onclick="clearCartSlot('${group}',${idx},'${field}')" class="text-emerald-600 hover:text-red-500 shrink-0" title="นำออก">
+              <i data-lucide="x" class="w-3.5 h-3.5"></i>
+            </button>
+          </div>
+        `;
+      }
+      return `
+        <div ondragover="onSlotDragOver(event)" ondragleave="onSlotDragLeave(event)" ondrop="onSlotDrop(event,'${group}',${idx},'${field}')"
+          class="px-2.5 py-1.5 rounded-lg border border-dashed border-slate-300 text-[11px] text-slate-400 text-center transition hover:border-emerald-400">
+          ${placeholder}
+        </div>
+      `;
+    }
+
+    function renderRecipeCart() {
+      if (!cartSlots) initCartSlots();
+
+      const totalFilled = countFilledCartMenus();
+      const badge = document.getElementById("cart-count-badge");
+      if (badge) badge.textContent = `${totalFilled} เมนู`;
+
+      const nextBtn = document.getElementById("btn-cart-next");
+      if (nextBtn) nextBtn.disabled = totalFilled === 0;
+
+      const container = document.getElementById("recipe-cart-items");
+      if (!container) return;
+
+      const mealOpts = (sel) => ["มื้อเย็น", "มื้อเช้า", "มื้อกลางวัน"].map(m => `<option value="${m}" ${sel === m ? "selected" : ""}>${m}</option>`).join("");
+
+      const savoryFilled1 = cartSlots.savory.filter(s => s.recipe1Id).length;
+      const savoryFilled2 = cartSlots.savory.filter(s => s.recipe2Id).length;
+      const dessertFilled = cartSlots.dessert.filter(s => s.recipe1Id).length;
+      const fruitFilled = cartSlots.fruit.filter(s => s.recipe1Id).length;
+      const specialFilled = cartSlots.special.filter(s => s.recipe1Id).length;
+
+      container.innerHTML = `
+        <!-- 1. ของคาว 6 มื้อ -->
+        <div class="border border-emerald-200 rounded-xl overflow-hidden">
+          <div class="bg-emerald-50 px-3 py-2 text-xs font-bold text-emerald-900 flex items-center justify-between border-b border-emerald-200">
+            <span>ของคาว 6 มื้อ (เมนูแกง/ต้ม ${savoryFilled1}/6 • เมนูผัด ${savoryFilled2}/6)</span>
+          </div>
+          <div class="divide-y divide-slate-100">
+            ${cartSlots.savory.map((s, i) => `
+              <div class="grid grid-cols-12 gap-1.5 p-2 items-center bg-white">
+                <div class="col-span-3">
+                  ${renderThaiDatePicker(s.isoDate, `updateCartSlotMeta('savory',${i},'isoDate',this.value);renderRecipes();`)}
+                </div>
+                <div class="col-span-2">
+                  <select onchange="updateCartSlotMeta('savory',${i},'meal',this.value)" class="w-full text-[11px] border border-slate-200 rounded-lg px-1 py-1 bg-white">${mealOpts(s.meal)}</select>
+                </div>
+                <div class="col-span-3 sm:col-span-3">${renderDropSlotBox("savory", i, "recipe1Id", s.recipe1Id, "ลากแกง/ต้ม")}</div>
+                <div class="col-span-4 sm:col-span-4">${renderDropSlotBox("savory", i, "recipe2Id", s.recipe2Id, "ลากเมนูผัด")}</div>
+              </div>
+            `).join("")}
+          </div>
+        </div>
+
+        <!-- 2. ของหวาน 2 มื้อ -->
+        <div class="border border-amber-200 rounded-xl overflow-hidden">
+          <div class="bg-amber-50 px-3 py-2 text-xs font-bold text-amber-900 flex items-center justify-between border-b border-amber-200">
+            <span>ของหวาน 2 มื้อ (${dessertFilled}/2 เมนู)</span>
+          </div>
+          <div class="divide-y divide-slate-100">
+            ${cartSlots.dessert.map((s, i) => `
+              <div class="grid grid-cols-12 gap-1.5 p-2 items-center bg-white">
+                <div class="col-span-3">
+                  ${renderThaiDatePicker(s.isoDate, `updateCartSlotMeta('dessert',${i},'isoDate',this.value);renderRecipes();`)}
+                </div>
+                <div class="col-span-3">
+                  <select onchange="updateCartSlotMeta('dessert',${i},'meal',this.value)" class="w-full text-[11px] border border-slate-200 rounded-lg px-1 py-1 bg-white">${mealOpts(s.meal)}</select>
+                </div>
+                <div class="col-span-6">${renderDropSlotBox("dessert", i, "recipe1Id", s.recipe1Id, "ลากเมนูของหวานมาวาง")}</div>
+              </div>
+            `).join("")}
+          </div>
+        </div>
+
+        <!-- 3. ผลไม้ 1 เมนู -->
+        <div class="border border-pink-200 rounded-xl overflow-hidden">
+          <div class="bg-pink-50 px-3 py-2 text-xs font-bold text-pink-900 flex items-center justify-between border-b border-pink-200">
+            <span>ผลไม้ 1 เมนู (${fruitFilled}/1 • มีหรือไม่มีก็ได้)</span>
+          </div>
+          <div class="divide-y divide-slate-100">
+            ${cartSlots.fruit.map((s, i) => `
+              <div class="grid grid-cols-12 gap-1.5 p-2 items-center bg-white">
+                <div class="col-span-3">
+                  ${renderThaiDatePicker(s.isoDate, `updateCartSlotMeta('fruit',${i},'isoDate',this.value);renderRecipes();`)}
+                </div>
+                <div class="col-span-3">
+                  <select onchange="updateCartSlotMeta('fruit',${i},'meal',this.value)" class="w-full text-[11px] border border-slate-200 rounded-lg px-1 py-1 bg-white">${mealOpts(s.meal)}</select>
+                </div>
+                <div class="col-span-6">${renderDropSlotBox("fruit", i, "recipe1Id", s.recipe1Id, "ลากเมนูผลไม้มาวาง")}</div>
+              </div>
+            `).join("")}
+          </div>
+        </div>
+
+        <!-- 4. เมนูพิเศษ ไม่จำกัดจำนวน -->
+        <div class="border border-purple-200 rounded-xl overflow-hidden">
+          <div class="bg-purple-50 px-3 py-2 text-xs font-bold text-purple-900 flex items-center justify-between border-b border-purple-200">
+            <span>เมนูพิเศษ ไม่จำกัดจำนวน (${specialFilled} เมนู)</span>
+            <button type="button" onclick="addSpecialCartRow()" class="text-[11px] px-2 py-0.5 rounded-lg bg-purple-600 hover:bg-purple-700 text-white font-semibold">+ เพิ่มช่อง</button>
+          </div>
+          <div class="divide-y divide-slate-100">
+            ${cartSlots.special.map((s, i) => `
+              <div class="grid grid-cols-12 gap-1.5 p-2 items-center bg-white">
+                <div class="col-span-3">
+                  ${renderThaiDatePicker(s.isoDate, `updateCartSlotMeta('special',${i},'isoDate',this.value);renderRecipes();`)}
+                </div>
+                <div class="col-span-3">
+                  <select onchange="updateCartSlotMeta('special',${i},'meal',this.value)" class="w-full text-[11px] border border-slate-200 rounded-lg px-1 py-1 bg-white">${mealOpts(s.meal)}</select>
+                </div>
+                <div class="col-span-5">${renderDropSlotBox("special", i, "recipe1Id", s.recipe1Id, "ลากเมนูพิเศษมาวาง")}</div>
+                <div class="col-span-1 text-center">
+                  <button type="button" onclick="removeSpecialCartRow(${i})" class="text-slate-300 hover:text-red-500 p-0.5" title="ลบแถว"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
+                </div>
+              </div>
+            `).join("")}
+          </div>
+        </div>
+      `;
+    }
 
     function renderRecipes() {
       const pills = document.getElementById("recipe-cat-pills");
@@ -1961,57 +2452,203 @@
       }
 
       grid.innerHTML = filtered.map(rec => {
-        let estCost = 0;
         const rowsHtml = rec.items.map(it => {
           const ing = getIng(it.ingId);
           if (!ing) return "";
-          const sub = it.qty * ing.price;
-          estCost += sub;
-          return `
-            <div class="flex items-center justify-between text-xs py-1 border-b border-slate-100 last:border-0">
-              <span class="text-slate-700">${ing.name}</span>
-              <span class="text-slate-500 font-medium">${it.qty} ${ing.unit} <span class="text-slate-400">(${fmtNum(sub)} ฿)</span></span>
-            </div>
-          `;
+          return `<span class="inline-block text-xs px-2.5 py-1 rounded-lg bg-white border border-slate-200 text-slate-700 font-medium">${ing.name}</span>`;
         }).join("");
 
+        const usage = getRecipeUsageStats(rec.name);
+        const usageBadge = usage.daysCount > 0
+          ? `<div class="text-right shrink-0">
+               <span class="inline-flex items-center gap-1 text-[11px] font-bold px-2.5 py-1 rounded-full bg-amber-50 text-amber-800 border border-amber-300">
+                 <i data-lucide="history" class="w-3 h-3 text-amber-600"></i>
+                 ใช้แล้ว ${usage.daysCount} วัน
+               </span>
+               <div class="text-[10px] text-amber-700 font-medium mt-0.5">ล่าสุด: ${usage.lastDate}${usage.daysAgo !== null && usage.daysAgo >= 0 ? (usage.daysAgo === 0 ? " (วันนี้)" : ` (${usage.daysAgo} วันก่อน)`) : ""}</div>
+             </div>`
+          : `<span class="inline-flex items-center gap-1 text-[11px] font-semibold px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 shrink-0">
+               <i data-lucide="sparkles" class="w-3 h-3"></i>
+               ยังไม่เคยใช้
+             </span>`;
+
+        const inCartCount = isRecipeInCart(rec.id);
+
         return `
-          <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm flex flex-col justify-between">
+          <div draggable="true" ondragstart="onRecipeDragStart(event,'${rec.id}')" class="bg-white rounded-2xl border ${inCartCount > 0 ? "border-emerald-400 ring-2 ring-emerald-100" : "border-slate-200"} p-4 shadow-sm flex flex-col justify-between transition cursor-grab active:cursor-grabbing hover:border-emerald-300">
             <div>
               <div class="flex items-start justify-between gap-2 mb-3">
-                <div>
-                  <span class="text-[11px] font-semibold px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200">${rec.category}</span>
-                  <h3 class="font-bold text-slate-900 mt-1.5">${rec.name}</h3>
+                <div class="min-w-0">
+                  <div class="flex items-center gap-1.5 flex-wrap">
+                    <span class="text-[11px] font-semibold px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200">${rec.category}</span>
+                    <button onclick="openEditRecipe('${rec.id}')" class="text-slate-400 hover:text-emerald-600 p-0.5" title="แก้ไขสูตร"><i data-lucide="edit-3" class="w-3.5 h-3.5"></i></button>
+                    <button onclick="deleteRecipe('${rec.id}')" class="text-slate-300 hover:text-red-500 p-0.5" title="ลบเมนู"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
+                  </div>
+                  <h3 class="font-bold text-slate-900 mt-1.5 text-base leading-snug">${rec.name}</h3>
                 </div>
-                <div class="flex items-center gap-1">
-                  <button onclick="openEditRecipe('${rec.id}')" class="text-slate-400 hover:text-emerald-600 p-1" title="แก้ไขสูตร"><i data-lucide="edit-3" class="w-4 h-4"></i></button>
-                  <button onclick="deleteRecipe('${rec.id}')" class="text-slate-300 hover:text-red-500 p-1" title="ลบเมนู"><i data-lucide="trash-2" class="w-4 h-4"></i></button>
-                </div>
+                ${usageBadge}
               </div>
-              <div class="bg-slate-50 rounded-xl p-3 space-y-1">${rowsHtml}</div>
+              <div class="bg-slate-50 rounded-xl p-3 flex flex-wrap gap-1.5 max-h-44 overflow-y-auto">${rowsHtml}</div>
             </div>
-            <div class="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between text-xs">
-              <span class="text-slate-500">ต้นทุนประมาณการ/สูตร</span>
-              <span class="font-bold text-emerald-700 text-sm">${fmtMoney(estCost)} ฿</span>
+            <div class="mt-4 pt-3 border-t border-slate-100">
+              <button type="button" onclick="addToRecipeCart('${rec.id}')" class="w-full flex items-center justify-center gap-1.5 py-2 rounded-xl text-xs font-bold transition ${inCartCount > 0 ? "bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-300" : "bg-slate-900 hover:bg-emerald-700 text-white"}">
+                <i data-lucide="${inCartCount > 0 ? "check-circle-2" : "shopping-basket"}" class="w-4 h-4"></i>
+                <span>${inCartCount > 0 ? `อยู่ในตะกร้าแล้ว (${inCartCount}) • กดเพิ่มอีก` : "+ เลือกใส่ตะกร้า"}</span>
+              </button>
             </div>
           </div>
         `;
       }).join("");
+      renderRecipeCart();
       lucide.createIcons();
     }
 
     document.getElementById("recipe-search").addEventListener("input", renderRecipes);
+
+    document.getElementById("btn-clear-cart").addEventListener("click", () => {
+      initCartSlots();
+      renderRecipes();
+      showToast("ล้างช่องตารางในตะกร้าทั้งหมดแล้ว");
+    });
+
+    document.getElementById("btn-cart-next").addEventListener("click", () => {
+      if (!cartSlots || countFilledCartMenus() === 0) return;
+      const modeEl = document.querySelector('input[name="cart-send-mode"]:checked');
+      const mode = modeEl ? modeEl.value : "replace";
+      if (mode === "replace") procurementRows = [];
+
+      let sentCount = 0;
+      cartSlots.savory.forEach((s, i) => {
+        if (!s.recipe1Id && !s.recipe2Id) return;
+        if (s.recipe1Id) sentCount++;
+        if (s.recipe2Id) sentCount++;
+        procurementRows.push({
+          id: "row_" + Date.now() + "_sv_" + i,
+          type: "savory",
+          date: isoDateToThai(s.isoDate),
+          meal: s.meal,
+          recipe1Id: s.recipe1Id || "",
+          recipe2Id: s.recipe2Id || "",
+          items1: s.recipe1Id ? createMealFromRecipe(s.recipe1Id) : [],
+          items2: s.recipe2Id ? createMealFromRecipe(s.recipe2Id) : []
+        });
+      });
+
+      cartSlots.dessert.forEach((s, i) => {
+        if (!s.recipe1Id) return;
+        sentCount++;
+        procurementRows.push({
+          id: "row_" + Date.now() + "_ds_" + i,
+          type: "dessert",
+          date: isoDateToThai(s.isoDate),
+          meal: s.meal,
+          recipe1Id: s.recipe1Id,
+          recipe2Id: "",
+          items1: createMealFromRecipe(s.recipe1Id),
+          items2: []
+        });
+      });
+
+      cartSlots.fruit.forEach((s, i) => {
+        if (!s.recipe1Id) return;
+        sentCount++;
+        procurementRows.push({
+          id: "row_" + Date.now() + "_fr_" + i,
+          type: "fruit",
+          date: isoDateToThai(s.isoDate),
+          meal: s.meal,
+          recipe1Id: s.recipe1Id,
+          recipe2Id: "",
+          items1: createMealFromRecipe(s.recipe1Id),
+          items2: []
+        });
+      });
+
+      cartSlots.special.forEach((s, i) => {
+        if (!s.recipe1Id) return;
+        sentCount++;
+        procurementRows.push({
+          id: "row_" + Date.now() + "_sp_" + i,
+          type: "special",
+          date: isoDateToThai(s.isoDate),
+          meal: s.meal,
+          recipe1Id: s.recipe1Id,
+          recipe2Id: "",
+          items1: createMealFromRecipe(s.recipe1Id),
+          items2: []
+        });
+      });
+
+      initCartSlots();
+      switchTab("procurement");
+      showToast(`ส่ง ${sentCount} เมนูเข้าหน้าระบบจัดซื้อเรียบร้อยแล้ว!`);
+    });
 
     function setRecipeCat(cat) {
       activeRecipeCat = cat;
       renderRecipes();
     }
 
+    async function syncRecipesToApi(alsoSaveIngredients = false) {
+      if (typeof GAS_API_URL !== "undefined" && GAS_API_URL) {
+        showLoading("กำลังบันทึกสูตรเมนู...", "กำลังซิงก์ข้อมูลสูตรอาหารขึ้น Google Sheet");
+        try {
+          await gasPost({ action: "saveRecipes", recipes });
+          if (alsoSaveIngredients) {
+            await gasPost({ action: "saveIngredients", ingredients });
+          }
+        } finally {
+          hideLoading();
+        }
+      }
+    }
+
     function deleteRecipe(id) {
       recipes = recipes.filter(r => r.id !== id);
       renderRecipes();
+      syncRecipesToApi(false);
       showToast("ลบสูตรเมนูเรียบร้อยแล้ว");
     }
+
+    document.getElementById("btn-import-recipes").addEventListener("click", () => {
+      document.getElementById("modal-import-recipes").classList.remove("hidden");
+      lucide.createIcons();
+    });
+
+    document.getElementById("form-import-recipes").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const sheetUrl = document.getElementById("import-sheet-url").value.trim();
+      const tabName = document.getElementById("import-sheet-tab").value.trim();
+      if (!sheetUrl) return;
+      if (!GAS_API_URL) {
+        showToast("กรุณาเชื่อมต่อ Google Apps Script API ก่อนนำเข้าจาก Sheet นอก", "warning");
+        return;
+      }
+      showLoading("กำลังนำเข้าสูตรอาหาร...", "กำลังอ่านข้อมูลจาก Google Sheet ภายนอก");
+      try {
+        const res = await gasPost({ action: "importExternalRecipes", sheetUrl, tabName });
+        if (res && res.status === "ok") {
+          if (Array.isArray(res.ingredients) && res.ingredients.length > 0) {
+            const validIngs = res.ingredients.filter(i => i && i.name).map(i => ({
+              ...i, id: String(i.id || ""), name: String(i.name).trim(), zone: Number(i.zone) || 1,
+              unit: String(i.unit || "กก."), price: Number(i.price) || 0, source: String(i.source || "กำหนดเอง")
+            }));
+            if (validIngs.length > 0) ingredients = validIngs;
+          }
+          if (Array.isArray(res.recipes) && res.recipes.length > 0) {
+            recipes = res.recipes;
+          }
+          document.getElementById("modal-import-recipes").classList.add("hidden");
+          document.getElementById("form-import-recipes").reset();
+          renderRecipes();
+          showToast(`นำเข้าสูตรอาหารสำเร็จ ${res.importedCount || 0} เมนู!` + (res.addedIngCount ? ` (เพิ่มวัตถุดิบใหม่ ${res.addedIngCount} รายการ)` : ""));
+        } else {
+          showToast((res && res.message) || "นำเข้าไม่สำเร็จ กรุณาตรวจสอบสิทธิ์แชร์ไฟล์ Sheet นอกหรือฟังก์ชันใน Apps Script", "error");
+        }
+      } finally {
+        hideLoading();
+      }
+    });
 
     function addRecipeIngRow(selectedIngId = null, qtyVal = 5) {
       const container = document.getElementById("recipe-ing-rows");
@@ -2033,7 +2670,7 @@
           </div>
           <div class="rec-ing-dropdown hidden absolute left-0 right-0 top-full mt-1 bg-white border border-slate-200 rounded-xl shadow-lg max-h-44 overflow-y-auto z-50"></div>
         </div>
-        <input type="number" step="0.1" min="0.1" value="${qtyVal}" class="rec-ing-qty w-20 px-2.5 py-2 border border-slate-300 rounded-xl text-xs text-right" title="จำนวน" />
+
         <button type="button" onclick="this.parentElement.remove()" class="text-slate-400 hover:text-red-500 p-1"><i data-lucide="x" class="w-4 h-4"></i></button>
       `;
 
@@ -2118,7 +2755,7 @@
         </div>
         <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
           <input type="text" required value="${prefillName}" placeholder="ชื่อวัตถุดิบใหม่" class="custom-ing-name col-span-2 px-2.5 py-1.5 border border-amber-300 rounded-lg text-xs bg-white outline-none focus:ring-1 focus:ring-amber-500" />
-          <input type="number" step="0.1" min="0.1" value="1" placeholder="จำนวน" class="rec-ing-qty px-2.5 py-1.5 border border-amber-300 rounded-lg text-xs text-right bg-white outline-none" title="จำนวน" />
+
           <input type="text" required placeholder="หน่วย (เช่น ขีด)" class="custom-ing-unit px-2.5 py-1.5 border border-amber-300 rounded-lg text-xs bg-white outline-none" />
         </div>
         <div class="grid grid-cols-2 gap-2">
@@ -2165,7 +2802,8 @@
 
       let addedCustomCount = 0;
       const rows = Array.from(document.querySelectorAll("#recipe-ing-rows > .rec-row")).map((div, idx) => {
-        const qty = Number(div.querySelector(".rec-ing-qty").value) || 1;
+        const qtyEl = div.querySelector(".rec-ing-qty");
+        const qty = qtyEl ? (Number(qtyEl.value) || 1) : 1;
         if (div.dataset.mode === "custom") {
           const cName = div.querySelector(".custom-ing-name").value.trim();
           const cUnit = div.querySelector(".custom-ing-unit").value.trim() || "กก.";
@@ -2203,6 +2841,7 @@
       document.getElementById("modal-recipe").classList.add("hidden");
       document.getElementById("form-recipe").reset();
       renderRecipes();
+      syncRecipesToApi(addedCustomCount > 0);
     });
 
     // --- TAB 3: PROCUREMENT ---
@@ -2211,6 +2850,15 @@
       if (!str) return new Date().toISOString().slice(0, 10);
       const s = String(str).trim();
       if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s;
+      const slash = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{2,4})$/);
+      if (slash) {
+        const day = slash[1].padStart(2, "0");
+        const month = slash[2].padStart(2, "0");
+        let yr = parseInt(slash[3], 10);
+        if (yr < 100) yr += 2500;
+        if (yr > 2400) yr -= 543;
+        return `${yr}-${month}-${day}`;
+      }
       const m = s.match(/^(\d{1,2})\s+(\S+)\s+(\d{2,4})$/);
       if (m) {
         const day = m[1].padStart(2, "0");
@@ -2229,10 +2877,23 @@
       const parts = String(iso).split("-");
       if (parts.length !== 3) return iso;
       const yr = parseInt(parts[0], 10);
-      const mIdx = parseInt(parts[1], 10) - 1;
-      const day = parseInt(parts[2], 10);
-      const beShort = String((yr + 543) % 100).padStart(2, "0");
-      return `${day} ${THAI_SHORT_MONTHS[mIdx] || parts[1]} ${beShort}`;
+      const month = parts[1].padStart(2, "0");
+      const day = parts[2].padStart(2, "0");
+      const beYear = yr + 543;
+      return `${day}/${month}/${beYear}`;
+    }
+
+    function renderThaiDatePicker(isoVal, onChangeExpr, extraClass = "") {
+      const thaiText = isoDateToThai(isoVal);
+      return `
+        <div class="relative inline-flex items-center justify-between w-full px-2 py-1.5 border border-slate-200 rounded-lg bg-white hover:border-emerald-400 transition cursor-pointer ${extraClass}"
+          onclick="const inp=this.querySelector('input[type=date]'); if(inp.showPicker){try{inp.showPicker();}catch(e){inp.focus();}}else{inp.focus();}">
+          <span class="text-[11px] font-semibold text-slate-700 pointer-events-none select-none">${thaiText}</span>
+          <i data-lucide="calendar" class="w-3.5 h-3.5 text-slate-400 shrink-0 pointer-events-none"></i>
+          <input type="date" value="${isoVal}" onchange="${onChangeExpr}"
+            class="absolute inset-0 w-full h-full opacity-0 cursor-pointer" />
+        </div>
+      `;
     }
 
     function renderProcurement() {
@@ -2285,7 +2946,7 @@
           <tr class="hover:bg-slate-50/70">
             <td class="px-3 py-2.5 text-center text-xs font-semibold text-slate-500">${idx + 1}<br/>${badge}</td>
             <td class="px-3 py-2.5">
-              <input type="date" value="${thaiDateToIso(row.date)}" onchange="updateRowMeta('${row.id}', 'date', isoDateToThai(this.value))" class="w-full px-2 py-1.5 border border-slate-200 rounded-lg text-xs bg-white focus:ring-1 focus:ring-emerald-500 outline-none cursor-pointer" />
+              ${renderThaiDatePicker(thaiDateToIso(row.date), `updateRowMeta('${row.id}', 'date', isoDateToThai(this.value))`)}
             </td>
             <td class="px-3 py-2.5">
               <select onchange="updateRowMeta('${row.id}', 'meal', this.value)" class="w-full px-2 py-1.5 border border-slate-200 rounded-lg text-xs bg-white">
@@ -2749,22 +3410,22 @@
     }
 
     document.getElementById("btn-add-savory-row").addEventListener("click", () => {
-      procurementRows.push({ id: "row_" + Date.now(), type: "savory", date: "9 ธ.ค. 69", meal: "มื้อเย็น", recipe1Id: "", recipe2Id: "", items1: [], items2: [] });
+      procurementRows.push({ id: "row_" + Date.now(), type: "savory", date: "09/12/2569", meal: "มื้อเย็น", recipe1Id: "", recipe2Id: "", items1: [], items2: [] });
       renderProcurement();
     });
 
     document.getElementById("btn-add-dessert-row").addEventListener("click", () => {
-      procurementRows.push({ id: "row_" + Date.now(), type: "dessert", date: "9 ธ.ค. 69", meal: "มื้อกลางวัน", recipe1Id: "", recipe2Id: "", items1: [], items2: [] });
+      procurementRows.push({ id: "row_" + Date.now(), type: "dessert", date: "09/12/2569", meal: "มื้อกลางวัน", recipe1Id: "", recipe2Id: "", items1: [], items2: [] });
       renderProcurement();
     });
 
     document.getElementById("btn-add-fruit-row").addEventListener("click", () => {
-      procurementRows.push({ id: "row_" + Date.now(), type: "fruit", date: "9 ธ.ค. 69", meal: "มื้อเย็น", recipe1Id: "", recipe2Id: "", items1: [], items2: [] });
+      procurementRows.push({ id: "row_" + Date.now(), type: "fruit", date: "09/12/2569", meal: "มื้อเย็น", recipe1Id: "", recipe2Id: "", items1: [], items2: [] });
       renderProcurement();
     });
 
     document.getElementById("btn-add-special-row").addEventListener("click", () => {
-      procurementRows.push({ id: "row_" + Date.now(), type: "special", date: "9 ธ.ค. 69", meal: "มื้อกลางวัน", recipe1Id: "", recipe2Id: "", items1: [], items2: [] });
+      procurementRows.push({ id: "row_" + Date.now(), type: "special", date: "09/12/2569", meal: "มื้อกลางวัน", recipe1Id: "", recipe2Id: "", items1: [], items2: [] });
       renderProcurement();
     });
 
@@ -3200,7 +3861,8 @@
 
       let sheetUrl = "";
       if (GAS_API_URL) {
-        showToast("กำลังสร้างไฟล์ Google Sheet ใหม่ใน Google Drive...");
+        showLoading("กำลังสร้างไฟล์ Google Sheet...", "กำลังส่งออกสรุปจัดซื้อไปยัง Google Drive ของคุณ");
+        try {
         const rowsPayload = list.map(it => {
           const z = ZONES.find(zn => zn.id === it.ing.zone);
           return {
@@ -3216,6 +3878,9 @@
         const res = await gasPost({ action: "exportSummarySheet", fileName: finalName, rows: rowsPayload });
         if (res && res.status === "ok" && res.url) {
           sheetUrl = res.url;
+        }
+        } finally {
+          hideLoading();
         }
       }
 
@@ -3478,8 +4143,13 @@
         showToast("ยังไม่ได้เชื่อมต่อ Google Apps Script API", "warning");
         return;
       }
-      showToast("กำลังดึงรายชื่อสมาชิกล่าสุดจาก Google Sheet...");
-      const ok = await syncFromGoogleSheet();
+      showLoading("กำลังรีเฟรชรายชื่อ...", "กำลังดึงข้อมูลสมาชิกล่าสุดจาก Google Sheet");
+      let ok = false;
+      try {
+        ok = await syncFromGoogleSheet();
+      } finally {
+        hideLoading();
+      }
       if (ok) {
         renderSecurity();
         lucide.createIcons();
@@ -3490,9 +4160,14 @@
       }
     });
 
-    function syncMembersToApi() {
+    async function syncMembersToApi() {
       if (typeof GAS_API_URL !== "undefined" && GAS_API_URL) {
-        gasPost({ action: "updateMembers", members: membersList });
+        showLoading("กำลังบันทึกข้อมูลสมาชิก...", "กำลังอัปเดตข้อมูลขึ้น Google Sheet");
+        try {
+          await gasPost({ action: "updateMembers", members: membersList });
+        } finally {
+          hideLoading();
+        }
       }
     }
 
@@ -3797,8 +4472,13 @@
 
     document.getElementById("btn-db-pull").addEventListener("click", async () => {
       if (GAS_API_URL) {
-        const ok = await syncFromGoogleSheet();
-        if (ok) showToast("ดึงข้อมูลล่าสุดจาก Google Sheet จริงสำเร็จ!");
+        showLoading("กำลังดึงข้อมูลวัตถุดิบ...", "กำลังซิงก์ข้อมูลล่าสุดจาก Google Sheet");
+        try {
+          const ok = await syncFromGoogleSheet();
+          if (ok) showToast("ดึงข้อมูลล่าสุดจาก Google Sheet จริงสำเร็จ!");
+        } finally {
+          hideLoading();
+        }
       } else {
         showToast("ดึงข้อมูลจำลองล่าสุดแล้ว (เชื่อมต่อ API เพื่อดึงจาก Sheet จริง)");
       }
@@ -3808,7 +4488,12 @@
 
     document.getElementById("btn-db-push").addEventListener("click", async () => {
       if (GAS_API_URL) {
-        await gasPost({ action: "saveIngredients", ingredients });
+        showLoading("กำลังบันทึกฐานข้อมูล...", "กำลังอัปเดตวัตถุดิบทั้งหมดลง Google Sheet");
+        try {
+          await gasPost({ action: "saveIngredients", ingredients });
+        } finally {
+          hideLoading();
+        }
       }
       markDbDirty(false);
       showToast(`บันทึกข้อมูลวัตถุดิบทั้งหมด ${ingredients.length} รายการลง Google Sheet สำเร็จ!`);
@@ -4140,6 +4825,7 @@
     }
 
     document.getElementById("btn-open-api-modal").addEventListener("click", () => {
+      if (!currentUser || currentUser.roleId !== "admin") return;
       document.getElementById("input-gas-url").value = GAS_API_URL;
       document.getElementById("api-test-msg").classList.add("hidden");
       document.getElementById("modal-api-config").classList.remove("hidden");
