@@ -319,7 +319,7 @@
           <div>
             <div class="flex items-center gap-2 flex-wrap">
               <h2 class="text-lg font-bold text-slate-900">แดชบอร์ดราคาวัตถุดิบกลาง (Data Center)</h2>
-              <span id="last-sync-badge" class="text-xs px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 font-medium">อัปเดตล่าสุด: 7 ธ.ค. 69 06:00 น.</span>
+              <span id="last-sync-badge" class="text-xs px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 font-medium">อัปเดตล่าสุด: กำลังซิงค์ข้อมูล...</span>
             </div>
             <p class="text-xs text-slate-500 mt-1">
               ซิงค์ข้อมูลอัตโนมัติจาก <span class="font-medium text-slate-700">ตลาดสี่มุมเมือง</span> & <span class="font-medium text-slate-700">เพจเกษตร 5 ดาว</span> บันทึกลง Google Sheet: <span class="underline text-emerald-700">Data center โรงประกอบเลี้ยง</span>
@@ -501,8 +501,8 @@
               <p class="text-xs text-slate-500 mt-1">ดูและแก้ไขข้อมูลวัตถุดิบ หน่วยนับ โซนจัดซื้อ และราคากลางได้โดยตรงแบบ Spreadsheet เพื่อบันทึกลง Google Sheet</p>
             </div>
             <div class="flex flex-wrap items-center gap-2">
-              <a href="https://docs.google.com/spreadsheets/d/1Sj91vmGfpTBGwst8DmqhRkp1uO33I95yVPxiX6zaNtc/edit?gid=0#gid=0" target="_blank" rel="noopener noreferrer"
-                class="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 text-xs font-semibold transition">
+              <a id="btn-open-gsheet-link" href="https://docs.google.com/spreadsheets/d/1Sj91vmGfpTBGwst8DmqhRkp1uO33I95yVPxiX6zaNtc/edit?gid=0#gid=0" target="_blank" rel="noopener noreferrer"
+                class="hidden flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 text-xs font-semibold transition">
                 <i data-lucide="external-link" class="w-3.5 h-3.5 text-emerald-600"></i>
                 <span>เปิด Google Sheet</span>
               </a>
@@ -518,7 +518,7 @@
           </div>
 
           <!-- Sheet Connection Config Bar -->
-          <div class="bg-slate-50 border border-slate-200 rounded-xl p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
+          <div id="db-sheet-url-bar" class="hidden bg-slate-50 border border-slate-200 rounded-xl p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
             <div class="flex items-center gap-2 flex-wrap">
               <span class="font-semibold text-slate-700">Google Sheet URL:</span>
               <code class="bg-white px-2 py-1 rounded border border-slate-200 text-emerald-700 font-mono text-[11px] break-all">https://docs.google.com/spreadsheets/d/1Sj91vmGfpTBGwst8DmqhRkp1uO33I95yVPxiX6zaNtc/edit</code>
@@ -1147,7 +1147,7 @@
         <div class="flex items-center gap-2.5">
           <i data-lucide="printer" class="w-5 h-5 text-emerald-400"></i>
           <div>
-            <h3 class="font-bold text-sm sm:text-base">ตัวอย่างก่อนพิมพ์ (1 มื้อ ต่อ 1 หน้ากระดาษ A4)</h3>
+            <h3 class="font-bold text-sm sm:text-base">ตัวอย่างก่อนพิมพ์ A4 (ภาพรวมเมนู + 1 มื้อ ต่อ 1 หน้า)</h3>
             <p class="text-[11px] text-slate-300">หากกดสั่งพิมพ์ในหน้าตัวอย่างไม่ได้ สามารถกด "ดาวน์โหลดไฟล์สำหรับพิมพ์ A4" แล้วเปิดไฟล์เพื่อสั่งพิมพ์ได้เลยครับ</p>
           </div>
         </div>
@@ -1668,9 +1668,14 @@
       const badge = document.getElementById("header-user-badge");
       if (badge) badge.textContent = `${currentUser.id} (${role.name})`;
 
+      const isAdmin = !!(currentUser && currentUser.roleId === "admin");
+      const gsheetLinkBtn = document.getElementById("btn-open-gsheet-link");
+      if (gsheetLinkBtn) gsheetLinkBtn.classList.toggle("hidden", !isAdmin);
+      const gsheetUrlBar = document.getElementById("db-sheet-url-bar");
+      if (gsheetUrlBar) gsheetUrlBar.classList.toggle("hidden", !isAdmin);
+
       const apiBtn = document.getElementById("btn-open-api-modal");
       if (apiBtn) {
-        const isAdmin = currentUser && currentUser.roleId === "admin";
         apiBtn.disabled = !isAdmin;
         apiBtn.classList.toggle("cursor-pointer", isAdmin);
         apiBtn.classList.toggle("hover:bg-emerald-50", isAdmin);
@@ -2042,7 +2047,7 @@
             }));
             if (validIngs.length > 0) ingredients = validIngs;
           }
-          document.getElementById("last-sync-badge").textContent = `อัปเดตล่าสุด: เมื่อสักครู่ (${res.model || "Gemini 2.5 Pro"})`;
+          updateLastSyncBadge(res.model || "Gemini Flash");
           renderDashboard();
           showToast(`Gemini Pro อัปเดตราคาลง Google Sheet สำเร็จ (${res.updatedCount || 0} รายการ)!`);
           return;
@@ -3433,11 +3438,91 @@
     function buildPrintableA4Html() {
       const activeRows = procurementRows.filter(r => r.recipe1Id || r.recipe2Id);
       if (activeRows.length === 0) return "";
-      return activeRows.map((row, pageIdx) => {
+
+      // 1. คำนวณยอดรวมทั้งหมด + หมวดเครื่องปรุง/บรรจุภัณฑ์/วัสดุ
+      let mealsGrandTotal = 0;
+      const printMealSeas = getMealSeasoningsAggregated();
+      const mealSeasTotal = printMealSeas.reduce((acc, s) => acc + (Math.max(0, s.qty - getStock(s.ing.id)) * s.price), 0);
+      const supExtraTotal = supplyItems.reduce((acc, it) => acc + (Math.max(0, Number(it.qty) - getStock(it.ingId)) * getEffectivePrice(it)), 0);
+      const totalSuppliesAll = mealSeasTotal + supExtraTotal;
+
+      const typeMeta = {
+        savory: { label: "ของคาว", bg: "#d1fae5", color: "#065f46" },
+        dessert: { label: "ของหวาน", bg: "#fef3c7", color: "#92400e" },
+        fruit: { label: "ผลไม้", bg: "#fce7f3", color: "#9d174d" },
+        special: { label: "เมนูพิเศษ", bg: "#ede9fe", color: "#5b21b6" }
+      };
+
+      const overviewRowsHtml = activeRows.map((row, idx) => {
         const rec1 = recipes.find(r => r.id === row.recipe1Id);
         const rec2 = recipes.find(r => r.id === row.recipe2Id);
         const mealTotal = calcRowTotal(row);
-        const sectionTitle = row.type === "savory" ? "ของคาว" : row.type === "dessert" ? "ของหวาน" : "ผลไม้ / เมนูพิเศษ";
+        mealsGrandTotal += mealTotal;
+        const tm = typeMeta[row.type] || typeMeta.special;
+        return `<tr>
+          <td style="padding:6px 8px;border:1px solid #cbd5e1;text-align:center;">
+            <div>${idx + 1}</div>
+            <span style="display:inline-block;margin-top:2px;font-size:10px;font-weight:bold;padding:1px 6px;border-radius:4px;background:${tm.bg};color:${tm.color};">${tm.label}</span>
+          </td>
+          <td style="padding:6px 8px;border:1px solid #cbd5e1;text-align:center;white-space:nowrap;">${row.date || "-"}</td>
+          <td style="padding:6px 8px;border:1px solid #cbd5e1;text-align:center;white-space:nowrap;">${row.meal || "-"}</td>
+          <td style="padding:6px 8px;border:1px solid #cbd5e1;">${rec1 ? rec1.name : "<span style='color:#94a3b8;'>-</span>"}</td>
+          <td style="padding:6px 8px;border:1px solid #cbd5e1;">${rec2 ? rec2.name : "<span style='color:#94a3b8;'>-</span>"}</td>
+          <td style="padding:6px 8px;border:1px solid #cbd5e1;text-align:right;font-weight:bold;white-space:nowrap;">${fmtMoney(mealTotal)} ฿</td>
+        </tr>`;
+      }).join("");
+
+      const activeDates = [...new Set(activeRows.map(r => r.date).filter(Boolean))];
+      const dateRangeLabel = activeDates.length <= 1
+        ? (activeDates[0] || "-")
+        : `${activeDates[0]} ถึง ${activeDates[activeDates.length - 1]}`;
+      const overallTotal = mealsGrandTotal + totalSuppliesAll;
+
+      const overviewHtml = `
+        <div class="a4-sheet" style="background:#fff;padding:24px;border:1px solid #cbd5e1;border-radius:8px;page-break-after:always;break-after:page;">
+          <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:2px solid #1e293b;padding-bottom:10px;">
+            <div>
+              <span style="font-size:12px;font-weight:bold;padding:2px 8px;border-radius:4px;background:#0f172a;color:#fff;margin-right:8px;">ภาพรวม (Overview)</span>
+              <strong style="font-size:16px;">ตารางประมาณการสั่งซื้อของและเมนูอาหารทั้งหมด</strong>
+            </div>
+            <span style="font-size:12px;color:#64748b;">แผ่นที่ 1 (ภาพรวมเมนู • ${dateRangeLabel})</span>
+          </div>
+          <div style="margin-top:14px;">
+            <table style="width:100%;border-collapse:collapse;font-size:13px;">
+              <thead>
+                <tr style="background:#f8fafc;">
+                  <th style="padding:6px 8px;border:1px solid #cbd5e1;text-align:center;width:62px;">#</th>
+                  <th style="padding:6px 8px;border:1px solid #cbd5e1;text-align:center;width:92px;">วันที่</th>
+                  <th style="padding:6px 8px;border:1px solid #cbd5e1;text-align:center;width:90px;">มื้ออาหาร</th>
+                  <th style="padding:6px 8px;border:1px solid #cbd5e1;text-align:left;">เมนูต้ม/แกง (หรือ ของหวาน/ผลไม้)</th>
+                  <th style="padding:6px 8px;border:1px solid #cbd5e1;text-align:left;">เมนูผัด (หรือ เมนูพิเศษ)</th>
+                  <th style="padding:6px 8px;border:1px solid #cbd5e1;text-align:right;width:110px;">ราคาต่อมื้อ</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${overviewRowsHtml}
+                ${totalSuppliesAll > 0 ? `
+                <tr style="background:#eef2ff;">
+                  <td colspan="5" style="padding:6px 10px;border:1px solid #cbd5e1;text-align:right;font-weight:bold;color:#3730a3;">รวมหมวดเครื่องปรุง • บรรจุภัณฑ์ • วัสดุสำหรับประกอบเลี้ยง (หลังหักสต๊อก):</td>
+                  <td style="padding:6px 8px;border:1px solid #cbd5e1;text-align:right;font-weight:bold;color:#3730a3;white-space:nowrap;">${fmtMoney(totalSuppliesAll)} ฿</td>
+                </tr>` : ""}
+              </tbody>
+            </table>
+          </div>
+          <div style="margin-top:18px;display:flex;justify-content:flex-end;">
+            <div style="background:#ecfdf5;border:1px solid #a7f3d0;padding:10px 18px;border-radius:8px;font-size:15px;">
+              ราคารวมทุกมื้อทั้งหมด (${activeRows.length} รายการ): <strong style="color:#047857;font-size:18px;">${fmtMoney(overallTotal)} บาท</strong>
+            </div>
+          </div>
+        </div>
+      `;
+
+      // 2. หน้าแยกรายมื้อ (1 มื้อ / หน้า A4)
+      const mealsHtml = activeRows.map((row, pageIdx) => {
+        const rec1 = recipes.find(r => r.id === row.recipe1Id);
+        const rec2 = recipes.find(r => r.id === row.recipe2Id);
+        const mealTotal = calcRowTotal(row);
+        const sectionTitle = row.type === "savory" ? "ของคาว" : row.type === "dessert" ? "ของหวาน" : row.type === "fruit" ? "ผลไม้" : "เมนูพิเศษ";
 
         const makeTable = (title, items) => {
           if (!items || items.length === 0) return "";
@@ -3482,7 +3567,7 @@
                 <span style="font-size:12px;font-weight:bold;padding:2px 8px;border-radius:4px;background:#d1fae5;color:#065f46;margin-right:8px;">${sectionTitle}</span>
                 <strong style="font-size:16px;">${row.date} • ${row.meal}</strong>
               </div>
-              <span style="font-size:12px;color:#64748b;">แผ่นที่ ${pageIdx + 1} (1 มื้อ / หน้า A4)</span>
+              <span style="font-size:12px;color:#64748b;">แผ่นที่ ${pageIdx + 2} (1 มื้อ / หน้า A4)</span>
             </div>
             <div style="margin-top:10px;font-size:14px;">
               ${rec1 ? `<span style="margin-right:16px;">เมนูหลัก: <strong>${rec1.name}</strong></span>` : ""}
@@ -3499,9 +3584,8 @@
         `;
       }).join("");
 
-      // Append Supplies/Seasonings/Packaging/Equipment A4 Sheet if non-empty
+      // 3. หน้าหมวดของเครื่องปรุง • บรรจุภัณฑ์ • วัสดุสำหรับประกอบเลี้ยง (ถ้ามี)
       let supHtml = "";
-      const printMealSeas = getMealSeasoningsAggregated();
       if (supplyItems.length > 0 || printMealSeas.length > 0) {
         const supGroups = [
           { zone: 8, title: "หมวดของเครื่องปรุง (น้ำตาล, น้ำปลา, ซีอิ๊วขาว, ซีอิ๊วดำ ฯลฯ)" },
@@ -3512,11 +3596,12 @@
         const tables = supGroups.map(g => {
           const list = supplyItems.filter(it => { const ing = getIng(it.ingId); return ing && ing.zone === g.zone; });
           const autoRows = g.zone === 8 ? printMealSeas.map(s => {
-            const sum = s.qty * s.price;
+            const netQty = Math.max(0, s.qty - getStock(s.ing.id));
+            const sum = netQty * s.price;
             supTotal += sum;
             return `<tr style="background:#eef2ff;">
               <td style="padding:6px 10px;border:1px solid #cbd5e1;">${s.ing.name}<br><small style="color:#4338ca;">จากเมนู: ${Array.from(s.menus).join(", ")}</small></td>
-              <td style="padding:6px 10px;border:1px solid #cbd5e1;text-align:center;font-weight:bold;">${fmtNum(s.qty)}</td>
+              <td style="padding:6px 10px;border:1px solid #cbd5e1;text-align:center;font-weight:bold;">${fmtNum(netQty)}</td>
               <td style="padding:6px 10px;border:1px solid #cbd5e1;text-align:center;">${s.ing.unit}</td>
               <td style="padding:6px 10px;border:1px solid #cbd5e1;text-align:right;color:#64748b;">${fmtMoney(s.price)}</td>
               <td style="padding:6px 10px;border:1px solid #cbd5e1;text-align:right;font-weight:bold;">${fmtMoney(sum)}</td>
@@ -3526,11 +3611,12 @@
           const rows = autoRows + list.map(it => {
             const ing = getIng(it.ingId);
             const p = getEffectivePrice(it);
-            const sum = Number(it.qty) * p;
+            const netQty = Math.max(0, Number(it.qty) - getStock(it.ingId));
+            const sum = netQty * p;
             supTotal += sum;
             return `<tr>
               <td style="padding:6px 10px;border:1px solid #cbd5e1;">${ing.name}</td>
-              <td style="padding:6px 10px;border:1px solid #cbd5e1;text-align:center;font-weight:bold;">${fmtNum(it.qty)}</td>
+              <td style="padding:6px 10px;border:1px solid #cbd5e1;text-align:center;font-weight:bold;">${fmtNum(netQty)}</td>
               <td style="padding:6px 10px;border:1px solid #cbd5e1;text-align:center;">${ing.unit}</td>
               <td style="padding:6px 10px;border:1px solid #cbd5e1;text-align:right;color:#64748b;">${fmtMoney(p)}</td>
               <td style="padding:6px 10px;border:1px solid #cbd5e1;text-align:right;font-weight:bold;">${fmtMoney(sum)}</td>
@@ -3560,7 +3646,7 @@
                 <span style="font-size:12px;font-weight:bold;padding:2px 8px;border-radius:4px;background:#e0e7ff;color:#3730a3;margin-right:8px;">สั่งซื้อประจำรอบ</span>
                 <strong style="font-size:16px;">หมวดของเครื่องปรุง • บรรจุภัณฑ์ • วัสดุสำหรับประกอบเลี้ยง</strong>
               </div>
-              <span style="font-size:12px;color:#64748b;">แผ่นแยกหมวดวัสดุ-เครื่องปรุง (1 หน้า A4)</span>
+              <span style="font-size:12px;color:#64748b;">แผ่นที่ ${activeRows.length + 2} (หมวดวัสดุ-เครื่องปรุง)</span>
             </div>
             ${tables}
             <div style="margin-top:20px;display:flex;justify-content:flex-end;">
@@ -3571,69 +3657,8 @@
           </div>
         `;
       }
-      return activeRows.map((row, pageIdx) => {
-        const rec1 = recipes.find(r => r.id === row.recipe1Id);
-        const rec2 = recipes.find(r => r.id === row.recipe2Id);
-        const mealTotal = calcRowTotal(row);
-        const sectionTitle = row.type === "savory" ? "ของคาว" : row.type === "dessert" ? "ของหวาน" : row.type === "fruit" ? "ผลไม้" : "เมนูพิเศษ";
 
-        const makeTable = (title, items) => {
-          if (!items || items.length === 0) return "";
-          const rowsHtml = items.map(it => {
-            const ing = getIng(it.ingId);
-            if (!ing) return "";
-            const p = getEffectivePrice(it);
-            const sum = Number(it.qty) * p;
-            return `<tr>
-              <td style="padding:6px 10px;border:1px solid #cbd5e1;">${ing.name}</td>
-              <td style="padding:6px 10px;border:1px solid #cbd5e1;text-align:center;font-weight:bold;">${fmtNum(it.qty)}</td>
-              <td style="padding:6px 10px;border:1px solid #cbd5e1;text-align:center;">${ing.unit}</td>
-              <td style="padding:6px 10px;border:1px solid #cbd5e1;text-align:right;color:#64748b;">${fmtMoney(p)}</td>
-              <td style="padding:6px 10px;border:1px solid #cbd5e1;text-align:right;font-weight:bold;">${fmtMoney(sum)}</td>
-            </tr>`;
-          }).join("");
-          return `
-            <div style="margin-top:14px;">
-              <div style="font-size:13px;font-weight:bold;background:#f1f5f9;padding:6px 10px;border:1px solid #cbd5e1;border-bottom:none;">${title}</div>
-              <table style="width:100%;border-collapse:collapse;font-size:13px;">
-                <thead>
-                  <tr style="background:#f8fafc;">
-                    <th style="padding:6px 10px;border:1px solid #cbd5e1;text-align:left;">วัตถุดิบ</th>
-                    <th style="padding:6px 10px;border:1px solid #cbd5e1;text-align:center;width:80px;">จำนวน</th>
-                    <th style="padding:6px 10px;border:1px solid #cbd5e1;text-align:center;width:70px;">หน่วย</th>
-                    <th style="padding:6px 10px;border:1px solid #cbd5e1;text-align:right;width:100px;">ราคา/หน่วย</th>
-                    <th style="padding:6px 10px;border:1px solid #cbd5e1;text-align:right;width:110px;">ราคารวม</th>
-                  </tr>
-                </thead>
-                <tbody>${rowsHtml}</tbody>
-              </table>
-            </div>
-          `;
-        };
-
-        return `
-          <div class="a4-sheet" style="background:#fff;padding:24px;border:1px solid #cbd5e1;border-radius:8px;page-break-after:always;break-after:page;">
-            <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:2px solid #1e293b;padding-bottom:10px;">
-              <div>
-                <span style="font-size:12px;font-weight:bold;padding:2px 8px;border-radius:4px;background:#d1fae5;color:#065f46;margin-right:8px;">${sectionTitle}</span>
-                <strong style="font-size:16px;">${row.date} • ${row.meal}</strong>
-              </div>
-              <span style="font-size:12px;color:#64748b;">แผ่นที่ ${pageIdx + 1} (1 มื้อ / หน้า A4)</span>
-            </div>
-            <div style="margin-top:10px;font-size:14px;">
-              ${rec1 ? `<span style="margin-right:16px;">เมนูหลัก: <strong>${rec1.name}</strong></span>` : ""}
-              ${rec2 ? `<span>เมนูผัด: <strong>${rec2.name}</strong></span>` : ""}
-            </div>
-            ${makeTable(row.type === "savory" ? "วัตถุดิบเมนูแกงหรือต้ม (" + (rec1 ? rec1.name : "") + ")" : "วัตถุดิบ" + sectionTitle + " (" + (rec1 ? rec1.name : "") + ")", row.items1)}
-            ${rec2 ? makeTable("วัตถุดิบเมนูผัด (" + rec2.name + ")", row.items2) : ""}
-            <div style="margin-top:20px;display:flex;justify-content:flex-end;">
-              <div style="background:#ecfdf5;border:1px solid #a7f3d0;padding:8px 16px;border-radius:8px;font-size:15px;">
-                ราคารวมต่อมื้อ (${row.date} ${row.meal}): <strong style="color:#047857;font-size:18px;">${fmtMoney(mealTotal)} บาท</strong>
-              </div>
-            </div>
-          </div>
-        `;
-      }).join("") + supHtml;
+      return overviewHtml + mealsHtml + supHtml;
     }
 
     document.getElementById("btn-print-a4").addEventListener("click", () => {
@@ -4789,6 +4814,41 @@
       }
     }
 
+    function parseUpdatedAtToDate(str) {
+      if (!str) return null;
+      const s = String(str).trim();
+      const m = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})(?:\s+(\d{1,2}):(\d{2})(?::(\d{2}))?)?/);
+      if (m) {
+        let yr = Number(m[3]);
+        if (yr > 2400) yr -= 543;
+        return new Date(yr, Number(m[2]) - 1, Number(m[1]), Number(m[4] || 0), Number(m[5] || 0), Number(m[6] || 0));
+      }
+      const d = new Date(s);
+      return isNaN(d.getTime()) ? null : d;
+    }
+
+    function updateLastSyncBadge(modelName = "") {
+      const el = document.getElementById("last-sync-badge");
+      if (!el) return;
+      let latest = null;
+      if (Array.isArray(ingredients)) {
+        ingredients.forEach(i => {
+          const d = parseUpdatedAtToDate(i && i.updatedAt);
+          if (d && (!latest || d > latest)) latest = d;
+        });
+      }
+      if (!latest) {
+        el.textContent = GAS_API_URL ? "อัปเดตล่าสุด: ซิงค์จาก Google Sheet แล้ว" : "อัปเดตล่าสุด: โหมดทดลอง";
+        return;
+      }
+      const months = ["ม.ค.", "ก.พ.", "มี.ค.", "เม.ย.", "พ.ค.", "มิ.ย.", "ก.ค.", "ส.ค.", "ก.ย.", "ต.ค.", "พ.ย.", "ธ.ค."];
+      const thYear = String(latest.getFullYear() + 543).slice(-2);
+      const hh = String(latest.getHours()).padStart(2, "0");
+      const mm = String(latest.getMinutes()).padStart(2, "0");
+      const suffix = modelName ? ` (${modelName})` : "";
+      el.textContent = `อัปเดตล่าสุด: ${latest.getDate()} ${months[latest.getMonth()]} ${thYear} ${hh}:${mm} น.${suffix}`;
+    }
+
     async function syncFromGoogleSheet() {
       if (!GAS_API_URL) return false;
       try {
@@ -4817,6 +4877,8 @@
             membersList = data.members.map(m => ({ ...m, photo: m.photoUrl || m.photo || "", resetRequested: !!m.resetRequested }));
           }
           updatePendingBadges();
+          updateLastSyncBadge();
+          if (typeof renderDashboard === 'function') renderDashboard();
           return true;
         }
       } catch (err) {
