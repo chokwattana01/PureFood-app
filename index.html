@@ -2020,8 +2020,8 @@
       if (typeof GAS_API_URL !== "undefined" && GAS_API_URL) {
         bar.style.width = "50%";
         pct.textContent = "50%";
-        status.textContent = "กำลังส่งข้อมูลให้ Gemini 2.5 Pro วิเคราะห์และเทียบราคาวัตถุดิบ...";
-        addLog("🤖 เรียกใช้งาน Gemini API (gemini-2.5-pro) วิเคราะห์ราคา...");
+        status.textContent = "กำลังส่งข้อมูลให้ Gemini AI วิเคราะห์และเทียบราคาวัตถุดิบ...";
+        addLog("🤖 เรียกใช้งาน Gemini API (gemini-2.5-flash) วิเคราะห์ราคา...");
 
         const res = await gasPost({ action: "aiSyncPrices" });
         if (res && res.status === "ok") {
