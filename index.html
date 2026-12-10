@@ -970,13 +970,16 @@
             </div>
           </div>
 
-          <!-- Price Override History Log -->
+          <!-- Full Website Activity & Change History Log -->
           <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-4">
-            <h2 class="text-base font-bold text-slate-900 flex items-center gap-2">
-              <i data-lucide="history" class="w-5 h-5 text-amber-600"></i>
-              ประวัติการแก้ไขราคาเฉพาะหน้างาน (ไม่ทับฐานข้อมูลกลาง)
-            </h2>
-            <p class="text-xs text-slate-500">บันทึกทุกครั้งที่มีการปรับราคาในช่องตัวอักษรสีจางจากหน้าจัดซื้อ</p>
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <h2 class="text-base font-bold text-slate-900 flex items-center gap-2">
+                <i data-lucide="history" class="w-5 h-5 text-amber-600"></i>
+                ประวัติการกระทำและการเปลี่ยนแปลงทั้งหมดบนเว็บ
+              </h2>
+              <input type="text" id="activity-log-search" placeholder="ค้นหาผู้ทำ หรือ รายการ..." class="px-3 py-1.5 border border-slate-300 rounded-xl text-xs outline-none focus:ring-2 focus:ring-emerald-500 w-44" />
+            </div>
+            <p class="text-xs text-slate-500">บันทึกทุกการเปลี่ยนแปลงจริงในระบบ (แก้ไขวัตถุดิบ, สูตรอาหาร, จัดซื้อ/ราคาเฉพาะหน้า, AI สืบราคา, สมาชิก, ส่งออก) ลง Google Sheet</p>
             <div id="price-override-log" class="space-y-2 max-h-72 overflow-y-auto text-xs"></div>
           </div>
         </div>
@@ -1482,9 +1485,39 @@
       });
     }
 
-    let priceOverrideLogs = [
-      { time: "7 ธ.ค. 69 08:15", user: "AdminPure", meal: "7 ธ.ค. 69 (มื้อเย็น)", ingName: "ตัวอย่าง: ฟัก", oldPrice: 10, newPrice: 12 }
-    ];
+    let activityLogs = [];
+
+    function formatNowThaiDateTime(withSeconds = true) {
+      const now = new Date();
+      const months = ["ม.ค.", "ก.พ.", "มี.ค.", "เม.ย.", "พ.ค.", "มิ.ย.", "ก.ค.", "ส.ค.", "ก.ย.", "ต.ค.", "พ.ย.", "ธ.ค."];
+      const thYr = String(now.getFullYear() + 543).slice(-2);
+      const hh = String(now.getHours()).padStart(2, "0");
+      const mm = String(now.getMinutes()).padStart(2, "0");
+      const ss = String(now.getSeconds()).padStart(2, "0");
+      return withSeconds
+        ? `${now.getDate()} ${months[now.getMonth()]} ${thYr} ${hh}:${mm}:${ss}`
+        : `${now.getDate()} ${months[now.getMonth()]} ${thYr} ${hh}:${mm}`;
+    }
+
+    function recordActivity(title, detail = "", category = "ทั่วไป") {
+      const userId = (typeof currentUser !== "undefined" && currentUser && currentUser.id) ? currentUser.id : "ระบบ";
+      const timeStr = formatNowThaiDateTime(true);
+      const entry = {
+        type: "activity",
+        time: timeStr,
+        userId,
+        category,
+        title,
+        detail
+      };
+      activityLogs.unshift(entry);
+      if (typeof renderSecurity === "function" && !document.getElementById("tab-security")?.classList.contains("hidden")) {
+        renderSecurity();
+      }
+      if (typeof GAS_API_URL !== "undefined" && GAS_API_URL) {
+        gasPost({ action: "logActivity", entry }).catch(() => {});
+      }
+    }
 
     let exportHistory = [
       { name: "4 - 6 ธ.ค. 69", createdAt: "4 ธ.ค. 69 14:20", total: "4,850.00 ฿", itemsCount: 14, by: "AdminPure" }
@@ -1672,37 +1705,59 @@
     }
 
     let currentSessionGeo = {
-      ip: "110.168.42.19",
-      location: "กรุงเทพมหานคร, ประเทศไทย",
-      device: detectDeviceLabel()
+      ip: "กำลังตรวจสอบ IP...",
+      location: "กำลังตรวจสอบตำแหน่ง...",
+      device: detectDeviceLabel(),
+      resolved: false
     };
 
-    let activeSessions = [
-      { id: "AdminPure", role: "ผู้ดูแลระบบ", ip: "110.168.42.19", location: "กรุงเทพมหานคร, ประเทศไทย", device: detectDeviceLabel(), since: "21:19 น." },
-      { id: "KitchenStaff01", role: "เจ้าหน้าที่จัดซื้อ", ip: "171.96.184.52", location: "ปทุมธานี (ตลาดสี่มุมเมือง), ประเทศไทย", device: "Chrome (Mobile)", since: "22:05 น." }
-    ];
+    let activeSessions = [];
+    let accessHistoryLogs = [];
 
-    let accessHistoryLogs = [
-      { time: "7 ธ.ค. 69 22:05:14", userId: "KitchenStaff01", ip: "171.96.184.52", location: "ปทุมธานี (ตลาดสี่มุมเมือง), ประเทศไทย", device: "Chrome (Mobile)", status: "สำเร็จ" },
-      { time: "7 ธ.ค. 69 21:19:02", userId: "AdminPure", ip: "110.168.42.19", location: "กรุงเทพมหานคร, ประเทศไทย", device: detectDeviceLabel(), status: "สำเร็จ" },
-      { time: "7 ธ.ค. 69 19:40:55", userId: "ChefSomchai", ip: "49.228.112.88", location: "นนทบุรี, ประเทศไทย", device: "Safari (Mobile)", status: "สำเร็จ" },
-      { time: "7 ธ.ค. 69 18:12:30", userId: "Audit01", ip: "184.22.90.14", location: "ชลบุรี, ประเทศไทย", device: "Edge (Desktop)", status: "สำเร็จ" }
-    ];
+    async function fetchRealIpAndGeo() {
+      if (currentSessionGeo.resolved) return currentSessionGeo;
+      try {
+        const res = await fetch("https://ipwho.is/");
+        const d = await res.json();
+        if (d && d.success !== false && d.ip) {
+          currentSessionGeo.ip = d.ip;
+          const locParts = [d.city, d.region, d.country].filter(Boolean);
+          currentSessionGeo.location = locParts.length ? locParts.join(", ") : "ประเทศไทย";
+          currentSessionGeo.resolved = true;
+          return currentSessionGeo;
+        }
+      } catch (e) {}
+      try {
+        const res2 = await fetch("https://api.ipify.org?format=json");
+        const d2 = await res2.json();
+        if (d2 && d2.ip) {
+          currentSessionGeo.ip = d2.ip;
+          currentSessionGeo.location = "ตรวจพบ IP จริง (ยังไม่เปิดพิกัด GPS)";
+          currentSessionGeo.resolved = true;
+        }
+      } catch (e2) {
+        currentSessionGeo.ip = "ไม่สามารถระบุ IP";
+        currentSessionGeo.location = "เครือข่ายภายใน/จำกัดการเข้าถึง";
+      }
+      return currentSessionGeo;
+    }
 
-    function recordAccessLog(userId, statusLabel) {
+    async function recordAccessLog(userId, statusLabel) {
+      await fetchRealIpAndGeo();
       const now = new Date();
       const hh = String(now.getHours()).padStart(2, "0");
       const mm = String(now.getMinutes()).padStart(2, "0");
-      const ss = String(now.getSeconds()).padStart(2, "0");
-      const timeStr = `7 ธ.ค. 69 ${hh}:${mm}:${ss}`;
-      accessHistoryLogs.unshift({
+      const timeStr = formatNowThaiDateTime(true);
+      const entry = {
+        type: "access",
         time: timeStr,
         userId,
         ip: currentSessionGeo.ip,
         location: currentSessionGeo.location,
         device: currentSessionGeo.device,
         status: statusLabel
-      });
+      };
+      accessHistoryLogs.unshift(entry);
       if (statusLabel === "สำเร็จ") {
         const u = membersList.find(m => m.id === userId);
         const roleName = u ? getRole(u.roleId).name : "สมาชิก";
@@ -1715,6 +1770,10 @@
           device: currentSessionGeo.device,
           since: `${hh}:${mm} น.`
         });
+      }
+      if (typeof renderIpAndLocationPanels === "function") renderIpAndLocationPanels();
+      if (typeof GAS_API_URL !== "undefined" && GAS_API_URL) {
+        gasPost({ action: "logActivity", entry }).catch(() => {});
       }
     }
 
@@ -2108,7 +2167,8 @@
           }
           updateLastSyncBadge(res.model || "Gemini Flash", true);
           renderDashboard();
-          showToast(`Gemini Pro อัปเดตราคาลง Google Sheet สำเร็จ (${res.updatedCount || 0} รายการ)!`);
+          recordActivity("AI สืบหาราคา & อัปเดตลง Sheet", `อัปเดต ${res.updatedCount || 0} รายการ ด้วย ${res.model || "Gemini"}`, "AI สืบราคา");
+          showToast(`Gemini อัปเดตราคาลง Google Sheet สำเร็จ (${res.updatedCount || 0} รายการ)!`);
           return;
         } else {
           bar.style.width = "100%";
@@ -2718,7 +2778,9 @@
     }
 
     function deleteRecipe(id) {
+      const delRec = recipes.find(r => r.id === id);
       recipes = recipes.filter(r => r.id !== id);
+      if (delRec) recordActivity(`ลบสูตรเมนู: ${delRec.name}`, `หมวด ${delRec.category}`, "สูตรอาหาร");
       renderRecipes();
       syncRecipesToApi(false);
       showToast("ลบสูตรเมนูเรียบร้อยแล้ว");
@@ -3123,6 +3185,7 @@
       document.getElementById("modal-recipe").classList.add("hidden");
       document.getElementById("form-recipe").reset();
       renderRecipes();
+      recordActivity(editId ? `แก้ไขสูตรเมนู: ${name}` : `สร้างสูตรเมนูใหม่: ${name}`, `หมวด ${category} (${rows.length} วัตถุดิบ)`, "สูตรอาหาร");
       syncRecipesToApi(addedCustomCount > 0);
     });
 
@@ -3492,14 +3555,7 @@
         const oldP = getEffectivePrice(it);
         it.overridePrice = newP;
         if (ing && newP !== ing.price) {
-          priceOverrideLogs.unshift({
-            time: "7 ธ.ค. 69 (เมื่อสักครู่)",
-            user: "AdminPure",
-            meal: "หมวดเครื่องปรุง/บรรจุภัณฑ์/วัสดุ",
-            ingName: ing.name,
-            oldPrice: oldP,
-            newPrice: newP
-          });
+          recordActivity(`แก้ราคาเฉพาะหน้า: ${ing.name}`, `หมวดเครื่องปรุง/บรรจุภัณฑ์/วัสดุ (${oldP}฿ → ${newP}฿)`, "จัดซื้อ/ราคาเฉพาะหน้า");
           showToast(`ปรับราคา "${ing.name}" เป็น ${newP} ฿ (บันทึกประวัติแล้ว ไม่ทับฐานข้อมูลกลาง)`, "warning");
         }
       }
@@ -4316,17 +4372,27 @@
         `;
       }).join("");
 
-      // 4. Price Override Log
+      // 4. Full Website Activity Log
       const container = document.getElementById("price-override-log");
-      container.innerHTML = priceOverrideLogs.map(log => `
-        <div class="p-3 rounded-xl bg-amber-50/70 border border-amber-200 flex items-center justify-between gap-2">
-          <div>
-            <div class="font-semibold text-slate-900">${log.ingName} <span class="text-slate-500 font-normal">(${log.meal})</span></div>
-            <div class="text-[11px] text-slate-500">โดย ${log.user} • ${log.time}</div>
-          </div>
-          <div class="text-right font-mono">
-            <span class="line-through text-slate-400">${log.oldPrice}฿</span>
-            <span class="text-amber-700 font-bold ml-1">→ ${log.newPrice}฿</span>
+      const actQ = (document.getElementById("activity-log-search")?.value || "").trim().toLowerCase();
+      const filteredAct = activityLogs.filter(log =>
+        !actQ ||
+        String(log.title || "").toLowerCase().includes(actQ) ||
+        String(log.detail || "").toLowerCase().includes(actQ) ||
+        String(log.userId || "").toLowerCase().includes(actQ) ||
+        String(log.category || "").toLowerCase().includes(actQ)
+      );
+      container.innerHTML = filteredAct.length === 0
+        ? `<div class="p-6 text-center text-slate-400 border border-dashed border-slate-200 rounded-xl">ยังไม่มีประวัติการกระทำในระบบ</div>`
+        : filteredAct.slice(0, 80).map(log => `
+        <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 flex items-start justify-between gap-2">
+          <div class="min-w-0">
+            <div class="flex items-center gap-1.5 flex-wrap">
+              <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800">${log.category || "ทั่วไป"}</span>
+              <span class="font-semibold text-slate-900">${log.title}</span>
+            </div>
+            ${log.detail ? `<div class="text-[11px] text-slate-600 mt-0.5 break-words">${log.detail}</div>` : ""}
+            <div class="text-[10px] text-slate-400 mt-1">โดย ${log.userId || "-"} • ${log.time}</div>
           </div>
         </div>
       `).join("");
@@ -4377,6 +4443,7 @@
     }
 
     document.getElementById("access-log-search").addEventListener("input", renderIpAndLocationPanels);
+    document.getElementById("activity-log-search")?.addEventListener("input", renderSecurity);
     document.getElementById("btn-detect-geo").addEventListener("click", () => {
       if (navigator.geolocation) {
         navigator.geolocation.getCurrentPosition(
@@ -4463,7 +4530,8 @@
       }
     });
 
-    async function syncMembersToApi() {
+    async function syncMembersToApi(logTitle = "อัปเดตข้อมูลสมาชิก/สิทธิ์", logDetail = "") {
+      recordActivity(logTitle, logDetail || `จำนวนสมาชิก ${membersList.length} คน`, "สมาชิก/สิทธิ์");
       if (typeof GAS_API_URL !== "undefined" && GAS_API_URL) {
         showLoading("กำลังบันทึกข้อมูลสมาชิก...", "กำลังอัปเดตข้อมูลขึ้น Google Sheet");
         try {
@@ -5341,6 +5409,29 @@
           if (Array.isArray(data.priceHistory)) {
             priceHistoryRecords = data.priceHistory;
           }
+          if (Array.isArray(data.activityLogs)) {
+            activityLogs = data.activityLogs;
+          }
+          if (Array.isArray(data.accessLogs)) {
+            accessHistoryLogs = data.accessLogs;
+            const seen = new Set();
+            const recentActive = [];
+            accessHistoryLogs.forEach(l => {
+              if (l.status === "สำเร็จ" && l.userId && !seen.has(l.userId) && recentActive.length < 5) {
+                seen.add(l.userId);
+                const u = membersList.find(m => m.id === l.userId);
+                recentActive.push({
+                  id: l.userId,
+                  role: u ? getRole(u.roleId).name : "สมาชิก",
+                  ip: l.ip,
+                  location: l.location,
+                  device: l.device,
+                  since: String(l.time || "").split(" ").pop() || "-"
+                });
+              }
+            });
+            if (recentActive.length > 0) activeSessions = recentActive;
+          }
           if (Array.isArray(data.members) && data.members.length > 0) {
             membersList = data.members.map(m => ({ ...m, photo: m.photoUrl || m.photo || "", resetRequested: !!m.resetRequested }));
           }
@@ -5404,6 +5495,7 @@
     // --- INIT ---
     populateZoneSelects();
     updateApiStatusBadge();
+    fetchRealIpAndGeo();
     if (GAS_API_URL) { syncFromGoogleSheet(); }
     lucide.createIcons();
   </script>
