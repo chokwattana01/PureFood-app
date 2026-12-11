@@ -755,7 +755,7 @@
           <div class="flex flex-wrap items-center gap-2.5">
             <div class="flex items-center gap-2 bg-slate-50 border border-slate-300 rounded-xl px-3 py-1.5">
               <span class="text-xs text-slate-500">ชื่อไฟล์ Sheet:</span>
-              <input type="text" id="export-sheet-name" value="7 - 9 ธ.ค. 69" class="bg-transparent text-sm font-semibold text-slate-800 outline-none w-36" />
+              <input type="text" id="export-sheet-name" value="" placeholder="เช่น รอบ 11 - 13 ธ.ค. 69" class="bg-transparent text-sm font-semibold text-slate-800 outline-none w-36" />
             </div>
             <button id="btn-export-gsheet" class="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold shadow-sm transition">
               <i data-lucide="file-plus-2" class="w-4 h-4"></i>
@@ -1519,22 +1519,8 @@
       }
     }
 
-    let exportHistory = [
-      { name: "4 - 6 ธ.ค. 69", createdAt: "4 ธ.ค. 69 14:20", total: "4,850.00 ฿", itemsCount: 14, by: "AdminPure" }
-    ];
-
-    // ประวัติเมนูที่ใช้ไปแล้วเรียงตามวันที่ (sortableDate ใช้เรียงลำดับ YYYY-MM-DD)
-    let menuUsageHistory = [
-      { id: "mh_1", sortDate: "2026-12-04", date: "04/12/2569", meal: "มื้อเช้า", typeLabel: "ของคาว", menus: ["ต้มจืดโบราณไก่บด", "ผัดกะหล่ำปลีไก่ชิ้น"], cost: 1180, round: "รอบ 4 - 6 ธ.ค. 69" },
-      { id: "mh_2", sortDate: "2026-12-04", date: "04/12/2569", meal: "มื้อกลางวัน", typeLabel: "ของหวาน", menus: ["เฉาก๋วย"], cost: 250, round: "รอบ 4 - 6 ธ.ค. 69" },
-      { id: "mh_2b", sortDate: "2026-12-05", date: "05/12/2569", meal: "มื้อกลางวัน", typeLabel: "ของหวาน", menus: ["เฉาก๋วย"], cost: 250, round: "รอบ 4 - 6 ธ.ค. 69" },
-      { id: "mh_3", sortDate: "2026-12-05", date: "05/12/2569", meal: "มื้อเย็น", typeLabel: "ของคาว", menus: ["ต้มจืดวุ้นเส้นเห็ดหูหนู", "ผัดคะน้าไก่ชิ้น"], cost: 1320, round: "รอบ 4 - 6 ธ.ค. 69" },
-      { id: "mh_4", sortDate: "2026-12-06", date: "06/12/2569", meal: "มื้อกลางวัน", typeLabel: "ผลไม้", menus: ["แตงโมสด"], cost: 270, round: "รอบ 4 - 6 ธ.ค. 69" },
-      { id: "mh_5", sortDate: "2026-12-06", date: "06/12/2569", meal: "มื้อเย็น", typeLabel: "เมนูพิเศษ", menus: ["ไข่เจียวสมุนไพร"], cost: 630, round: "รอบ 4 - 6 ธ.ค. 69" },
-      { id: "mh_6", sortDate: "2026-12-07", date: "07/12/2569", meal: "มื้อเย็น", typeLabel: "ของคาว", menus: ["แกงเผ็ดฟักไก่สับ", "ผัดกะเพราถั่วฝักยาวไก่ชิ้น"], cost: 1190, round: "รอบ 7 - 9 ธ.ค. 69" },
-      { id: "mh_7", sortDate: "2026-12-08", date: "08/12/2569", meal: "มื้อกลางวัน", typeLabel: "ของหวาน", menus: ["เฉาก๋วย"], cost: 250, round: "รอบ 7 - 9 ธ.ค. 69" },
-      { id: "mh_8", sortDate: "2026-12-09", date: "09/12/2569", meal: "มื้อกลางวัน", typeLabel: "ของหวาน", menus: ["เฉาก๋วย"], cost: 250, round: "รอบ 7 - 9 ธ.ค. 69" }
-    ];
+    let exportHistory = [];
+    let menuUsageHistory = [];
 
     function parseThaiDateToSortKey(thDate) {
       const s = (thDate || "").trim();
@@ -3573,14 +3559,7 @@
       const oldP = mealSeasoningOverrides[ingId] !== undefined ? Number(mealSeasoningOverrides[ingId]) : (ing ? ing.price : 0);
       mealSeasoningOverrides[ingId] = newP;
       if (ing && newP !== ing.price) {
-        priceOverrideLogs.unshift({
-          time: "7 ธ.ค. 69 (เมื่อสักครู่)",
-          user: "AdminPure",
-          meal: "หมวดของเครื่องปรุง (รวมจากเมนู)",
-          ingName: ing.name,
-          oldPrice: oldP,
-          newPrice: newP
-        });
+        recordActivity(`แก้ราคาเครื่องปรุง: ${ing.name}`, `หมวดของเครื่องปรุงรวม (${oldP}฿ → ${newP}฿)`, "จัดซื้อ/ราคาเฉพาะหน้า");
         showToast(`ปรับราคา "${ing.name}" เป็น ${newP} ฿ (บันทึกประวัติแล้ว ไม่ทับฐานข้อมูลกลาง)`, "warning");
       }
       renderProcurement();
@@ -3729,14 +3708,7 @@
         const oldP = getEffectivePrice(item);
         item.overridePrice = newP;
         if (ing && newP !== ing.price) {
-          priceOverrideLogs.unshift({
-            time: "7 ธ.ค. 69 (เมื่อสักครู่)",
-            user: "AdminPure",
-            meal: `${row.date} (${row.meal})`,
-            ingName: ing.name,
-            oldPrice: oldP,
-            newPrice: newP
-          });
+          recordActivity(`แก้ราคาเฉพาะมื้อ: ${ing.name}`, `${row.date} (${row.meal}) • ${oldP}฿ → ${newP}฿`, "จัดซื้อ/ราคาเฉพาะหน้า");
           showToast(`ปรับราคา "${ing.name}" เฉพาะมื้อนี้เป็น ${newP} ฿ (บันทึกประวัติแล้ว ไม่ทับฐานข้อมูลกลาง)`, "warning");
         }
       }
@@ -4068,7 +4040,7 @@
     });
 
     document.getElementById("btn-send-to-summary").addEventListener("click", () => {
-      const roundLabel = "รอบ " + (document.getElementById("export-sheet-name").value.trim() || "7 - 9 ธ.ค. 69");
+      const roundLabel = "รอบ " + (document.getElementById("export-sheet-name").value.trim() || formatNowThaiDateTime(false).split(" ").slice(0, 3).join(" "));
       // Remove previous entries of this same round before inserting fresh snapshot
       menuUsageHistory = menuUsageHistory.filter(h => h.round !== roundLabel);
       procurementRows.forEach(row => {
@@ -4088,8 +4060,12 @@
           round: roundLabel
         });
       });
+      if (typeof GAS_API_URL !== "undefined" && GAS_API_URL) {
+        gasPost({ action: "saveHistory", history: menuUsageHistory }).catch(() => {});
+      }
+      recordActivity("ส่งรายการเข้าหน้าสรุปผล & บันทึกประวัติเมนู", `${roundLabel} (${procurementRows.filter(r => r.recipe1Id || r.recipe2Id).length} มื้อ)`, "จัดซื้อ/สรุปผล");
       switchTab("summary");
-      showToast("ส่งข้อมูลเข้าหน้าสรุปผลและบันทึกประวัติเมนูที่ใช้แล้วเรียบร้อย");
+      showToast("ส่งข้อมูลเข้าหน้าสรุปผลและบันทึกประวัติเมนูลง Sheet เรียบร้อย");
     });
 
     // --- TAB 4: SUMMARY & EXPORT ---
@@ -4212,7 +4188,7 @@
     }
 
     document.getElementById("btn-export-gsheet").addEventListener("click", async () => {
-      const rawName = document.getElementById("export-sheet-name").value.trim() || "7 - 9 ธ.ค. 69";
+      const rawName = document.getElementById("export-sheet-name").value.trim() || ("สรุปจัดซื้อ_" + formatNowThaiDateTime(false).split(" ").slice(0, 3).join(" "));
       const exists = exportHistory.some(h => h.name === rawName);
       const finalName = exists ? `${rawName} (ฉบับที่ ${exportHistory.length + 1})` : rawName;
       const list = getAggregatedSummary();
@@ -4243,14 +4219,31 @@
         }
       }
 
-      exportHistory.unshift({
+      const expEntry = {
         name: finalName,
-        createdAt: "7 ธ.ค. 69 (เมื่อสักครู่)",
+        createdAt: formatNowThaiDateTime(false),
         total: fmtMoney(total) + " ฿",
         itemsCount: list.length,
         by: currentUser ? currentUser.id : "AdminPure",
         url: sheetUrl
-      });
+      };
+      exportHistory.unshift(expEntry);
+      if (typeof GAS_API_URL !== "undefined" && GAS_API_URL) {
+        gasPost({
+          action: "logActivity",
+          entry: {
+            type: "export",
+            time: expEntry.createdAt,
+            userId: expEntry.by,
+            title: expEntry.name,
+            detail: expEntry.url,
+            ip: expEntry.total,
+            location: String(expEntry.itemsCount),
+            status: "export"
+          }
+        }).catch(() => {});
+      }
+      recordActivity(`ส่งออกใบสรุปยอด: ${finalName}`, `ยอดรวม ${expEntry.total} (${list.length} รายการ)`, "ส่งออกรายงาน");
       renderSummary();
       showToast(`สร้างไฟล์ Google Sheet ใหม่ "${finalName}" สำเร็จ (ไม่เขียนทับไฟล์เดิม)`);
     });
@@ -4456,7 +4449,7 @@
             showToast(`อัปเดตพิกัดจริงเรียบร้อย: ${lat}, ${lng}`);
           },
           () => {
-            showToast("เบราว์เซอร์จำกัดการเข้าถึง GPS ในโหมดตัวอย่าง (ใช้ตำแหน่งเครือข่าย กรุงเทพมหานคร)", "warning");
+            showToast("เบราว์เซอร์จำกัดการเข้าถึง GPS (ใช้ตำแหน่งจาก IP เครือข่ายจริงแทน)", "warning");
           }
         );
       } else {
@@ -4473,7 +4466,11 @@
         return { ...r, permissions: Array.from(perms) };
       });
       applyRolePermissions();
-      showToast("อัปเดตสิทธิ์การมองเห็นโมดูลแล้ว");
+      if (typeof GAS_API_URL !== "undefined" && GAS_API_URL) {
+        gasPost({ action: "saveAppConfig", key: "rolesConfig", value: rolesConfig }).catch(() => {});
+      }
+      recordActivity("ปรับสิทธิ์บทบาทผู้ใช้งาน", `อัปเดตสิทธิ์ของบทบาท ${roleId}`, "สมาชิก/สิทธิ์");
+      showToast("อัปเดตสิทธิ์การมองเห็นโมดูลและบันทึกลง Sheet แล้ว");
     }
 
     document.getElementById("btn-add-role").addEventListener("click", () => {
@@ -5408,6 +5405,20 @@
           }
           if (Array.isArray(data.priceHistory)) {
             priceHistoryRecords = data.priceHistory;
+          }
+          if (Array.isArray(data.menuHistory)) {
+            menuUsageHistory = data.menuHistory;
+          }
+          if (Array.isArray(data.exportLogs)) {
+            exportHistory = data.exportLogs;
+          }
+          if (data.appConfig && typeof data.appConfig === "object") {
+            if (Array.isArray(data.appConfig.rolesConfig) && data.appConfig.rolesConfig.length > 0) {
+              rolesConfig = data.appConfig.rolesConfig;
+            }
+            if (data.appConfig.stockMap && typeof data.appConfig.stockMap === "object") {
+              Object.assign(stockMap, data.appConfig.stockMap);
+            }
           }
           if (Array.isArray(data.activityLogs)) {
             activityLogs = data.activityLogs;
