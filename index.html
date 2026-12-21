@@ -848,36 +848,38 @@
           </div>
         </div>
 
-        <!-- Search, Column Switcher & Category Pills -->
-        <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-          <div class="flex flex-wrap gap-2" id="recipe-cat-pills"></div>
-          <div class="flex flex-wrap items-center gap-2">
-            <div class="inline-flex items-center rounded-xl border border-slate-200 bg-white p-0.5 shadow-sm" title="เลือกจำนวนคอลัมน์แสดงผลสูตรอาหาร">
-              <span class="text-[11px] text-slate-500 px-2 hidden sm:inline">คอลัมน์:</span>
-              <button type="button" onclick="setRecipeCols(1)" id="btn-rec-col-1" class="px-2.5 py-1 rounded-lg text-xs font-semibold transition">1</button>
-              <button type="button" onclick="setRecipeCols(2)" id="btn-rec-col-2" class="px-2.5 py-1 rounded-lg text-xs font-semibold transition">2</button>
-              <button type="button" onclick="setRecipeCols(3)" id="btn-rec-col-3" class="px-2.5 py-1 rounded-lg text-xs font-semibold transition">3</button>
+        <!-- Sticky Search, Column Switcher, Category Pills & Cart Toggle -->
+        <div class="sticky top-16 z-20 -mx-4 sm:-mx-6 px-4 sm:px-6 py-3 border-b border-slate-200/70 space-y-2.5 no-print" style="background: rgba(244, 244, 242, 0.92); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);">
+          <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-2.5">
+            <div class="flex flex-wrap gap-1.5 sm:gap-2" id="recipe-cat-pills"></div>
+            <div class="flex flex-wrap items-center gap-2 shrink-0">
+              <div class="inline-flex items-center rounded-xl border border-slate-200 bg-white p-0.5 shadow-sm" title="เลือกจำนวนคอลัมน์แสดงผลสูตรอาหาร">
+                <span class="text-[11px] text-slate-500 px-2 hidden sm:inline">คอลัมน์:</span>
+                <button type="button" onclick="setRecipeCols(1)" id="btn-rec-col-1" class="px-2.5 py-1 rounded-lg text-xs font-semibold transition">1</button>
+                <button type="button" onclick="setRecipeCols(2)" id="btn-rec-col-2" class="px-2.5 py-1 rounded-lg text-xs font-semibold transition">2</button>
+                <button type="button" onclick="setRecipeCols(3)" id="btn-rec-col-3" class="px-2.5 py-1 rounded-lg text-xs font-semibold transition">3</button>
+              </div>
+              <div class="relative w-full sm:w-64">
+                <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-2.5"></i>
+                <input type="text" id="recipe-search" placeholder="ค้นหาชื่อเมนู หรือ วัตถุดิบ..." class="w-full pl-9 pr-3 py-2 border border-slate-300 rounded-xl text-xs bg-white focus:ring-2 focus:ring-emerald-500 outline-none" />
+              </div>
             </div>
-            <div class="relative w-full sm:w-64">
-              <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-2.5"></i>
-              <input type="text" id="recipe-search" placeholder="ค้นหาชื่อเมนู หรือ วัตถุดิบ..." class="w-full pl-9 pr-3 py-2 border border-slate-300 rounded-xl text-xs bg-white focus:ring-2 focus:ring-emerald-500 outline-none" />
+          </div>
+          <div class="text-[11px] text-slate-500 flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-1.5">
+              <i data-lucide="grip-vertical" class="w-3.5 h-3.5 text-emerald-600"></i>
+              <span>กดปุ่ม <strong>+ เลือกใส่ช่อง</strong> หรือเปิดหน้าต่าง <strong>ตะกร้าเมนู</strong> มุมขวาล่างเพื่อลากวางจัดตารางได้เลย</span>
             </div>
+            <button type="button" onclick="toggleRecipeCart()" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-slate-900 hover:bg-slate-800 text-white text-[11px] font-semibold transition shadow-sm no-print">
+              <i data-lucide="shopping-basket" class="w-3.5 h-3.5"></i>
+              <span>เปิด/ปิดตะกร้าเมนู</span>
+            </button>
           </div>
         </div>
 
         <!-- Full-width Recipe Catalog + Floating Chat-Style Cart -->
         <div class="w-full">
           <div id="recipes-catalog-col" class="w-full">
-            <div class="text-[11px] text-slate-500 mb-3 flex flex-wrap items-center justify-between gap-2">
-              <div class="flex items-center gap-1.5">
-                <i data-lucide="grip-vertical" class="w-3.5 h-3.5 text-emerald-600"></i>
-                <span>กดปุ่ม <strong>+ เลือกใส่ช่อง</strong> หรือเปิดหน้าต่าง <strong>ตะกร้าเมนู</strong> มุมขวาล่างเพื่อลากวางจัดตารางได้เลย</span>
-              </div>
-              <button type="button" onclick="toggleRecipeCart()" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-slate-900 hover:bg-slate-800 text-white text-[11px] font-semibold transition shadow-sm no-print">
-                <i data-lucide="shopping-basket" class="w-3.5 h-3.5"></i>
-                <span>เปิด/ปิดตะกร้าเมนู</span>
-              </button>
-            </div>
             <div id="recipes-grid" class="grid grid-cols-1 gap-3.5 pb-20"></div>
           </div>
 
