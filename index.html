@@ -3,38 +3,228 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>ระบบบริหารจัดการโรงประกอบเลี้ยง (Catering & Procurement Mockup)</title>
+  <title>PureFood • ระบบบริหารจัดการโรงประกอบเลี้ยง</title>
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
   <style>
     @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Sarabun:wght@400;500;600;700&display=swap');
+
+    :root {
+      --pf-bg: #f4f4f2;
+      --pf-surface: #ffffff;
+      --pf-surface-muted: #f8f8f7;
+      --pf-border: #e5e5e3;
+      --pf-border-strong: #d4d4d0;
+      --pf-ink: #111111;
+      --pf-ink-soft: #525252;
+      --pf-ink-muted: #737373;
+      --pf-ease: cubic-bezier(0.22, 1, 0.36, 1);
+      --pf-spring: cubic-bezier(0.34, 1.4, 0.64, 1);
+    }
+
     html {
       scroll-behavior: smooth;
     }
+
     body {
-      font-family: 'Sarabun', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      font-family: 'Inter', 'Sarabun', -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: var(--pf-bg) !important;
+      color: var(--pf-ink);
+      font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+      -webkit-font-smoothing: antialiased;
     }
+
+    /* Crisp tabular alignment for prices, KPIs & dates */
+    table td, table th,
+    #kpi-total-ing, #kpi-simummuang, #kpi-fb5star,
+    #overview-grand-total, .tabular-nums {
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Refined minimalist scrollbars */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #d4d4d0;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #a3a39e;
+    }
+
+    /* Smooth tab panel entrance */
     @keyframes tabFadeIn {
-      from { opacity: 0; transform: translateY(6px); }
-      to { opacity: 1; transform: translateY(0); }
+      0% { opacity: 0; transform: translateY(10px) scale(0.994); }
+      100% { opacity: 1; transform: translateY(0) scale(1); }
     }
     .tab-panel:not(.hidden) {
-      animation: tabFadeIn 0.22s cubic-bezier(0.16, 1, 0.3, 1);
+      animation: tabFadeIn 0.32s var(--pf-ease) both;
     }
+
+    /* Modal spring pop */
     @keyframes modalPop {
-      from { opacity: 0; transform: scale(0.96); }
-      to { opacity: 1; transform: scale(1); }
+      0% { opacity: 0; transform: translateY(8px) scale(0.96); }
+      100% { opacity: 1; transform: translateY(0) scale(1); }
     }
     .loading-card-pop {
-      animation: modalPop 0.18s cubic-bezier(0.16, 1, 0.3, 1);
+      animation: modalPop 0.24s var(--pf-ease) both;
     }
-    button {
-      transition: transform 0.12s ease, background-color 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease, opacity 0.18s ease;
+
+    /* Floating pill bottom toast (Talmo style) */
+    @keyframes toastSlideUp {
+      0% { opacity: 0; transform: translateY(16px) scale(0.96); }
+      100% { opacity: 1; transform: translateY(0) scale(1); }
+    }
+    @keyframes toastSlideOut {
+      0% { opacity: 1; transform: translateY(0) scale(1); }
+      100% { opacity: 0; transform: translateY(10px) scale(0.96); }
+    }
+    .pf-toast {
+      animation: toastSlideUp 0.28s var(--pf-ease) both;
+      box-shadow: 0 14px 34px rgba(17, 17, 17, 0.22), 0 2px 6px rgba(17, 17, 17, 0.08);
+    }
+    .pf-toast.leaving {
+      animation: toastSlideOut 0.22s var(--pf-ease) forwards;
+    }
+
+    /* Tactile silky buttons & inputs */
+    button, a[class*="rounded-"] {
+      transition: transform 0.16s var(--pf-ease),
+                  background-color 0.2s var(--pf-ease),
+                  border-color 0.2s var(--pf-ease),
+                  color 0.2s var(--pf-ease),
+                  box-shadow 0.22s var(--pf-ease),
+                  opacity 0.18s ease;
     }
     button:active:not(:disabled) {
-      transform: scale(0.98);
+      transform: scale(0.965);
     }
+    input, select, textarea {
+      transition: border-color 0.18s var(--pf-ease),
+                  box-shadow 0.18s var(--pf-ease),
+                  background-color 0.18s var(--pf-ease);
+    }
+
+    /* Minimal hairline cards with gentle lift on hover */
+    main .bg-white.rounded-2xl {
+      border-color: var(--pf-border) !important;
+      box-shadow: 0 1px 2px rgba(17, 17, 17, 0.03), 0 4px 16px rgba(17, 17, 17, 0.025);
+      transition: transform 0.24s var(--pf-ease), box-shadow 0.24s var(--pf-ease), border-color 0.24s var(--pf-ease);
+    }
+    #recipes-grid > div:hover {
+      transform: translateY(-2px);
+      border-color: #111111 !important;
+      box-shadow: 0 10px 26px rgba(17, 17, 17, 0.08);
+    }
+    #recipes-grid > div:active {
+      transform: scale(0.985);
+    }
+
+    /* Talmo monochrome header & floating sliding pill nav */
+    .pf-header {
+      background: rgba(244, 244, 242, 0.86);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border-bottom: 1px solid rgba(17, 17, 17, 0.06);
+    }
+    .pf-nav-dock {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      gap: 2px;
+      padding: 4px;
+      border-radius: 9999px;
+      background: rgba(255, 255, 255, 0.92);
+      border: 1px solid var(--pf-border);
+      box-shadow: 0 2px 10px rgba(17, 17, 17, 0.04);
+    }
+    #nav-pill-slider {
+      position: absolute;
+      top: 4px;
+      left: 4px;
+      height: calc(100% - 8px);
+      border-radius: 9999px;
+      background: #111111;
+      box-shadow: 0 4px 12px rgba(17, 17, 17, 0.18);
+      transition: transform 0.34s var(--pf-ease), width 0.34s var(--pf-ease), opacity 0.2s ease;
+      pointer-events: none;
+      z-index: 0;
+      opacity: 0;
+    }
+    .nav-tab {
+      position: relative;
+      z-index: 1;
+      border: 0 !important;
+      border-radius: 9999px !important;
+      padding: 7px 14px !important;
+      font-size: 12.5px !important;
+      font-weight: 500;
+      color: #525252;
+      background: transparent !important;
+    }
+    .nav-tab:hover:not(.pf-nav-active) {
+      color: #111111;
+      background: rgba(17, 17, 17, 0.04) !important;
+    }
+    .nav-tab.pf-nav-active {
+      color: #ffffff !important;
+      font-weight: 600;
+    }
+    .nav-tab.pf-nav-active svg {
+      stroke: #ffffff;
+    }
+
+    /* Monochrome primary buttons override for cohesive Talmo feel */
+    #btn-ai-sync,
+    #btn-add-recipe,
+    #btn-cart-next,
+    #btn-db-push,
+    #login-form button[type="submit"],
+    #register-form button[type="submit"] {
+      background-color: #111111 !important;
+      color: #ffffff !important;
+      border-color: #111111 !important;
+      box-shadow: 0 2px 8px rgba(17, 17, 17, 0.14);
+    }
+    #btn-ai-sync:hover,
+    #btn-add-recipe:hover,
+    #btn-cart-next:hover,
+    #btn-db-push:hover,
+    #login-form button[type="submit"]:hover,
+    #register-form button[type="submit"]:hover {
+      background-color: #262626 !important;
+      box-shadow: 0 6px 18px rgba(17, 17, 17, 0.2);
+    }
+
+    /* Login screen refined monochrome studio backdrop */
+    #login-screen {
+      background:
+        radial-gradient(circle at 20% 20%, rgba(17, 17, 17, 0.045) 0%, transparent 45%),
+        radial-gradient(circle at 80% 80%, rgba(17, 17, 17, 0.04) 0%, transparent 45%),
+        #f4f4f2 !important;
+    }
+    #login-screen > div {
+      border-color: var(--pf-border) !important;
+      box-shadow: 0 20px 60px rgba(17, 17, 17, 0.08), 0 2px 8px rgba(17, 17, 17, 0.04) !important;
+    }
+
+    /* Smooth drag-and-drop highlight */
+    .drag-over-slot {
+      border-color: #111111 !important;
+      background-color: #f4f4f2 !important;
+      transform: scale(1.015);
+    }
+
+    /* Clean scrollbar hiding helper for nav rail on mobile */
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
     .a4-page {
       background: white;
       box-shadow: 0 4px 20px rgba(15, 23, 42, 0.08);
@@ -58,6 +248,14 @@
       background-color: #fffbeb;
       border-color: #fbbf24;
     }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        transition-duration: 0.01ms !important;
+      }
+    }
+
     @media print {
       body { background: white !important; }
       .no-print { display: none !important; }
@@ -95,18 +293,18 @@
     </div>
   </div>
 
-  <div id="toast-container" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 max-w-sm no-print"></div>
+  <div id="toast-container" class="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 flex flex-col items-center gap-2 pointer-events-none no-print"></div>
 
   <!-- Login Screen -->
   <div id="login-screen" class="min-h-screen flex items-center justify-center p-4 bg-gradient-to-br from-emerald-900 via-teal-900 to-slate-900">
     <div class="bg-white rounded-2xl shadow-2xl w-full max-w-md p-8 border border-slate-100">
       <div class="flex items-center gap-3 mb-6">
-        <div class="w-12 h-12 rounded-xl bg-emerald-600 text-white flex items-center justify-center shadow-lg shadow-emerald-600/30">
+        <div id="login-logo-box" class="w-12 h-12 rounded-full bg-neutral-900 text-white flex items-center justify-center shadow-md overflow-hidden shrink-0">
           <i data-lucide="chef-hat" class="w-7 h-7"></i>
         </div>
         <div>
-          <h1 class="text-xl font-bold text-slate-900">ระบบโรงประกอบเลี้ยง</h1>
-          <p class="text-xs text-slate-500">Smart Catering & Procurement System</p>
+          <h1 id="login-brand-title" class="text-xl font-bold text-slate-900">ระบบโรงประกอบเลี้ยง</h1>
+          <p id="login-brand-sub" class="text-xs text-slate-500">Smart Catering & Procurement System</p>
         </div>
       </div>
 
@@ -240,72 +438,75 @@
           </button>
         </form>
       </div>
-      <p class="text-[11px] text-slate-400 text-center mt-5">Mockup UI Prototype • Role-Based Access & Session Encryption</p>
+      <p class="text-[11px] text-slate-400 text-center mt-5">PureFood System • Google Sheets Cloud Sync</p>
     </div>
   </div>
 
   <!-- Main App Shell -->
   <div id="app-shell" class="hidden min-h-screen flex flex-col">
-    <!-- Top Header -->
-    <header class="bg-white border-b border-slate-200 sticky top-0 z-30 no-print">
-      <div class="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
-        <div class="flex items-center gap-3">
-          <div class="w-9 h-9 rounded-lg bg-emerald-600 text-white flex items-center justify-center shrink-0">
-            <i data-lucide="chef-hat" class="w-5 h-5"></i>
+    <!-- Top Header (Minimal Monochrome Floating Pill Nav) -->
+    <header class="pf-header sticky top-0 z-30 no-print">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
+        <div class="flex items-center gap-2.5 shrink-0">
+          <div id="header-logo-box" class="w-9 h-9 rounded-full bg-neutral-900 text-white flex items-center justify-center shadow-sm overflow-hidden shrink-0">
+            <i data-lucide="chef-hat" class="w-4.5 h-4.5"></i>
           </div>
-          <div>
-            <div class="font-bold text-slate-900 leading-tight text-sm sm:text-base">ระบบโรงประกอบเลี้ยง</div>
-            <div class="text-[11px] text-slate-500 hidden sm:block">ฐานข้อมูลราคากลาง • สูตรเมนู • ประมาณการจัดซื้อ A4</div>
+          <div class="leading-tight">
+            <div id="header-brand-title" class="font-bold text-neutral-900 text-sm sm:text-[15px] tracking-tight">PureFood</div>
+            <div id="header-brand-sub" class="text-[10.5px] text-neutral-500 hidden sm:block">ระบบโรงประกอบเลี้ยง</div>
           </div>
         </div>
 
-        <div class="flex items-center gap-2 sm:gap-3">
-          <button type="button" id="btn-open-api-modal" class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 hover:bg-emerald-50 text-slate-700 text-xs font-semibold transition">
+        <div class="flex items-center gap-2">
+          <button type="button" id="btn-open-api-modal" class="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white border border-neutral-200 hover:border-neutral-400 text-neutral-700 text-xs font-medium shadow-sm">
             <span id="api-status-dot" class="w-2 h-2 rounded-full bg-amber-400"></span>
-            <span id="api-status-text" class="hidden sm:inline">เชื่อมต่อ API (Demo)</span>
+            <span id="api-status-text" class="hidden sm:inline">เชื่อมต่อ API</span>
           </button>
-          <button id="btn-open-security" class="hidden md:flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-medium transition">
-            <i data-lucide="shield" class="w-3.5 h-3.5 text-emerald-600"></i>
+          <button id="btn-open-security" class="hidden md:flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white border border-neutral-200 hover:border-neutral-400 text-neutral-800 text-xs font-medium shadow-sm">
+            <i data-lucide="shield" class="w-3.5 h-3.5 text-neutral-900"></i>
             <span id="header-user-badge">AdminPure (ผู้ดูแลระบบ)</span>
           </button>
-          <button id="btn-logout" class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 hover:bg-red-50 hover:text-red-600 hover:border-red-200 text-slate-600 text-xs font-medium transition">
+          <button id="btn-logout" class="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white border border-neutral-200 hover:bg-red-50 hover:text-red-600 hover:border-red-200 text-neutral-600 text-xs font-medium shadow-sm">
             <i data-lucide="log-out" class="w-3.5 h-3.5"></i>
-            <span>ออกจากระบบ</span>
+            <span class="hidden sm:inline">ออกจากระบบ</span>
           </button>
         </div>
       </div>
 
-      <!-- Navigation Tabs -->
-      <div class="max-w-7xl mx-auto px-4 sm:px-6 flex items-center gap-1 overflow-x-auto border-t border-slate-100">
-        <button data-tab="dashboard" class="nav-tab flex items-center gap-1.5 px-3 py-3 text-xs sm:text-sm font-medium border-b-2 whitespace-nowrap transition">
-          <i data-lucide="bar-chart-3" class="w-4 h-4"></i>
-          1. แดชบอร์ดราคา
-        </button>
-        <button data-tab="database" class="nav-tab flex items-center gap-1.5 px-3 py-3 text-xs sm:text-sm font-medium border-b-2 whitespace-nowrap transition">
-          <i data-lucide="database" class="w-4 h-4"></i>
-          2. ฐานข้อมูลวัตถุดิบ (Sheet)
-        </button>
-        <button data-tab="recipes" class="nav-tab flex items-center gap-1.5 px-3 py-3 text-xs sm:text-sm font-medium border-b-2 whitespace-nowrap transition">
-          <i data-lucide="book-open" class="w-4 h-4"></i>
-          3. สูตรเมนูอาหาร
-        </button>
-        <button data-tab="procurement" class="nav-tab flex items-center gap-1.5 px-3 py-3 text-xs sm:text-sm font-medium border-b-2 whitespace-nowrap transition">
-          <i data-lucide="shopping-cart" class="w-4 h-4"></i>
-          4. ระบบจัดซื้อ (A4)
-        </button>
-        <button data-tab="summary" class="nav-tab flex items-center gap-1.5 px-3 py-3 text-xs sm:text-sm font-medium border-b-2 whitespace-nowrap transition">
-          <i data-lucide="file-spreadsheet" class="w-4 h-4"></i>
-          5. สรุปผล & ส่งออก
-        </button>
-        <button data-tab="menu-history" class="nav-tab flex items-center gap-1.5 px-3 py-3 text-xs sm:text-sm font-medium border-b-2 whitespace-nowrap transition">
-          <i data-lucide="calendar-clock" class="w-4 h-4"></i>
-          6. ประวัติเมนูที่ใช้ไปแล้ว
-        </button>
-        <button data-tab="security" class="nav-tab flex items-center gap-1.5 px-3 py-3 text-xs sm:text-sm font-medium border-b-2 whitespace-nowrap transition">
-          <i data-lucide="lock" class="w-4 h-4"></i>
-          7. สมาชิก & ประวัติราคา
-          <span id="nav-pending-badge" class="hidden ml-1 px-1.5 py-0.5 text-[10px] font-bold rounded-full bg-amber-500 text-white animate-pulse">0</span>
-        </button>
+      <!-- Floating Pill Navigation Dock with Sliding Active Indicator -->
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 pb-2.5 overflow-x-auto no-scrollbar">
+        <nav class="pf-nav-dock" id="pf-nav-dock">
+          <div id="nav-pill-slider"></div>
+          <button data-tab="dashboard" class="nav-tab flex items-center gap-1.5 whitespace-nowrap">
+            <i data-lucide="bar-chart-3" class="w-3.5 h-3.5"></i>
+            แดชบอร์ด
+          </button>
+          <button data-tab="database" class="nav-tab flex items-center gap-1.5 whitespace-nowrap">
+            <i data-lucide="database" class="w-3.5 h-3.5"></i>
+            วัตถุดิบ
+          </button>
+          <button data-tab="recipes" class="nav-tab flex items-center gap-1.5 whitespace-nowrap">
+            <i data-lucide="book-open" class="w-3.5 h-3.5"></i>
+            สูตรเมนู
+          </button>
+          <button data-tab="procurement" class="nav-tab flex items-center gap-1.5 whitespace-nowrap">
+            <i data-lucide="shopping-cart" class="w-3.5 h-3.5"></i>
+            จัดซื้อ A4
+          </button>
+          <button data-tab="summary" class="nav-tab flex items-center gap-1.5 whitespace-nowrap">
+            <i data-lucide="file-spreadsheet" class="w-3.5 h-3.5"></i>
+            สรุปผล
+          </button>
+          <button data-tab="menu-history" class="nav-tab flex items-center gap-1.5 whitespace-nowrap">
+            <i data-lucide="calendar-clock" class="w-3.5 h-3.5"></i>
+            ประวัติเมนู
+          </button>
+          <button data-tab="security" class="nav-tab flex items-center gap-1.5 whitespace-nowrap">
+            <i data-lucide="lock" class="w-3.5 h-3.5"></i>
+            สมาชิก & ประวัติ
+            <span id="nav-pending-badge" class="hidden ml-0.5 px-1.5 py-0.5 text-[10px] font-bold rounded-full bg-amber-500 text-white">0</span>
+          </button>
+        </nav>
       </div>
     </header>
 
@@ -907,6 +1108,72 @@
 
       <!-- TAB 7: SECURITY, RBAC & AUDIT LOG -->
       <section id="tab-security" class="tab-panel hidden space-y-6">
+        <!-- Admin-Only Brand & Logo Customization -->
+        <div id="admin-brand-settings-card" class="hidden bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-4">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div>
+              <h2 class="text-base font-bold text-slate-900 flex items-center gap-2">
+                <i data-lucide="palette" class="w-5 h-5 text-neutral-900"></i>
+                ปรับแต่งแบรนด์ โลโก้ และข้อความระบบ (เฉพาะผู้ดูแล)
+              </h2>
+              <p class="text-xs text-slate-500 mt-0.5">อัปโหลดรูปโลโก้และแก้ไขชื่อระบบที่จะแสดงบนหน้าเข้าสู่ระบบและแถบด้านบน บันทึกลง Google Sheet อัตโนมัติ</p>
+            </div>
+            <button type="button" id="btn-brand-reset" class="px-3 py-1.5 rounded-full border border-neutral-200 hover:bg-neutral-100 text-xs font-medium text-neutral-600 transition shrink-0">
+              คืนค่าเริ่มต้น
+            </button>
+          </div>
+
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-center">
+            <!-- Logo Upload & Preview -->
+            <div class="lg:col-span-4 flex items-center gap-4 bg-neutral-50 border border-neutral-200 rounded-xl p-3.5">
+              <div id="brand-preview-logo" class="w-16 h-16 rounded-full bg-neutral-900 text-white flex items-center justify-center overflow-hidden shadow-sm shrink-0 border border-neutral-200">
+                <i data-lucide="chef-hat" class="w-7 h-7"></i>
+              </div>
+              <div class="space-y-1.5 min-w-0">
+                <input type="file" id="brand-logo-input" accept="image/*" class="hidden" />
+                <button type="button" id="btn-pick-brand-logo" class="px-3 py-1.5 rounded-full bg-neutral-900 hover:bg-neutral-800 text-white text-xs font-semibold flex items-center gap-1.5 transition">
+                  <i data-lucide="upload" class="w-3.5 h-3.5"></i> เลือกรูปโลโก้
+                </button>
+                <div class="flex items-center gap-2 text-[11px] text-neutral-500">
+                  <label class="flex items-center gap-1 cursor-pointer">
+                    <input type="radio" name="brand-logo-shape" value="circle" checked class="accent-neutral-900" /> วงกลม
+                  </label>
+                  <label class="flex items-center gap-1 cursor-pointer">
+                    <input type="radio" name="brand-logo-shape" value="rounded" class="accent-neutral-900" /> โค้งมน
+                  </label>
+                </div>
+                <button type="button" id="btn-remove-brand-logo" class="hidden text-[11px] text-red-600 hover:underline font-medium">ลบรูปโลโก้ (ใช้ไอคอนเดิม)</button>
+              </div>
+            </div>
+
+            <!-- Text Fields -->
+            <div class="lg:col-span-8 grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label class="block text-[11px] font-semibold text-neutral-600 mb-1">ชื่อแบรนด์ (แถบด้านบน)</label>
+                <input type="text" id="input-brand-header-title" placeholder="PureFood" class="w-full px-3 py-2 border border-neutral-300 rounded-xl text-xs outline-none focus:border-neutral-900" />
+              </div>
+              <div>
+                <label class="block text-[11px] font-semibold text-neutral-600 mb-1">คำบรรยายรอง (แถบด้านบน)</label>
+                <input type="text" id="input-brand-header-sub" placeholder="ระบบโรงประกอบเลี้ยง" class="w-full px-3 py-2 border border-neutral-300 rounded-xl text-xs outline-none focus:border-neutral-900" />
+              </div>
+              <div>
+                <label class="block text-[11px] font-semibold text-neutral-600 mb-1">ชื่อหัวข้อ (หน้าเข้าสู่ระบบ)</label>
+                <input type="text" id="input-brand-login-title" placeholder="ระบบโรงประกอบเลี้ยง" class="w-full px-3 py-2 border border-neutral-300 rounded-xl text-xs outline-none focus:border-neutral-900" />
+              </div>
+              <div>
+                <label class="block text-[11px] font-semibold text-neutral-600 mb-1">คำบรรยายรอง (หน้าเข้าสู่ระบบ)</label>
+                <input type="text" id="input-brand-login-sub" placeholder="Smart Catering & Procurement System" class="w-full px-3 py-2 border border-neutral-300 rounded-xl text-xs outline-none focus:border-neutral-900" />
+              </div>
+            </div>
+          </div>
+
+          <div class="flex justify-end pt-1">
+            <button type="button" id="btn-save-brand-config" class="px-5 py-2 rounded-full bg-neutral-900 hover:bg-neutral-800 text-white text-xs font-semibold flex items-center gap-1.5 shadow-sm transition">
+              <i data-lucide="check" class="w-3.5 h-3.5"></i> บันทึกการปรับแต่งแบรนด์
+            </button>
+          </div>
+        </div>
+
         <!-- Role Permission Matrix -->
         <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-4">
           <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -1608,16 +1875,21 @@
 
     function showToast(msg, type = "success") {
       const container = document.getElementById("toast-container");
+      if (!container) return;
       const el = document.createElement("div");
       const colors = type === "error"
         ? "bg-red-600 text-white"
         : type === "warning"
-        ? "bg-amber-500 text-slate-950"
-        : "bg-slate-900 text-white";
-      el.className = `${colors} px-4 py-3 rounded-xl shadow-lg text-xs font-medium flex items-center gap-2 transition-all`;
-      el.innerHTML = `<span>${msg}</span>`;
+        ? "bg-neutral-900 text-amber-300 border border-amber-400/30"
+        : "bg-neutral-900 text-white";
+      const dotColor = type === "error" ? "bg-red-200" : type === "warning" ? "bg-amber-400" : "bg-emerald-400";
+      el.className = `pf-toast ${colors} px-4 py-2.5 rounded-full text-xs font-medium flex items-center gap-2.5 whitespace-nowrap max-w-[92vw] truncate`;
+      el.innerHTML = `<span class="w-2 h-2 rounded-full ${dotColor} shrink-0"></span><span class="truncate">${msg}</span>`;
       container.appendChild(el);
-      setTimeout(() => el.remove(), 3500);
+      setTimeout(() => {
+        el.classList.add("leaving");
+        setTimeout(() => el.remove(), 240);
+      }, 3200);
     }
 
     function fmtNum(n) {
@@ -1777,6 +2049,8 @@
       if (gsheetLinkBtn) gsheetLinkBtn.classList.toggle("hidden", !isAdmin);
       const gsheetUrlBar = document.getElementById("db-sheet-url-bar");
       if (gsheetUrlBar) gsheetUrlBar.classList.toggle("hidden", !isAdmin);
+      const brandCard = document.getElementById("admin-brand-settings-card");
+      if (brandCard) brandCard.classList.toggle("hidden", !isAdmin);
 
       const apiBtn = document.getElementById("btn-open-api-modal");
       if (apiBtn) {
@@ -2015,19 +2289,42 @@
     document.getElementById("btn-open-security").addEventListener("click", () => switchTab("security"));
 
     // --- TAB SWITCHING ---
+    function moveNavPillSlider(activeBtn) {
+      const slider = document.getElementById("nav-pill-slider");
+      const dock = document.getElementById("pf-nav-dock");
+      if (!slider || !dock || !activeBtn || activeBtn.classList.contains("hidden")) {
+        if (slider) slider.style.opacity = "0";
+        return;
+      }
+      const left = activeBtn.offsetLeft - 4;
+      const width = activeBtn.offsetWidth;
+      slider.style.width = `${width}px`;
+      slider.style.transform = `translateX(${left}px)`;
+      slider.style.opacity = "1";
+    }
+
+    window.addEventListener("resize", () => {
+      const activeBtn = document.querySelector(".nav-tab.pf-nav-active");
+      if (activeBtn) moveNavPillSlider(activeBtn);
+    });
+
     function switchTab(tabName) {
       document.querySelectorAll(".tab-panel").forEach(p => p.classList.add("hidden"));
-      document.getElementById(`tab-${tabName}`).classList.remove("hidden");
+      const targetPanel = document.getElementById(`tab-${tabName}`);
+      if (targetPanel) {
+        targetPanel.classList.remove("hidden");
+      }
 
+      let activeBtn = null;
       document.querySelectorAll(".nav-tab").forEach(btn => {
         if (btn.dataset.tab === tabName) {
-          btn.classList.add("border-emerald-600", "text-emerald-700", "bg-emerald-50/50");
-          btn.classList.remove("border-transparent", "text-slate-600");
+          btn.classList.add("pf-nav-active");
+          activeBtn = btn;
         } else {
-          btn.classList.remove("border-emerald-600", "text-emerald-700", "bg-emerald-50/50");
-          btn.classList.add("border-transparent", "text-slate-600");
+          btn.classList.remove("pf-nav-active");
         }
       });
+      requestAnimationFrame(() => moveNavPillSlider(activeBtn));
 
       if (tabName === "dashboard") renderDashboard();
       if (tabName === "database") renderDatabase();
@@ -4480,7 +4777,11 @@
       rolesConfig.push({ id: "role_" + Date.now(), name, locked: false, permissions: ["dashboard"] });
       inp.value = "";
       renderSecurity();
-      showToast(`เพิ่มบทบาท "${name}" แล้ว สามารถติ๊กเลือกโมดูลในตารางได้เลย`);
+      if (typeof GAS_API_URL !== "undefined" && GAS_API_URL) {
+        gasPost({ action: "saveAppConfig", key: "rolesConfig", value: rolesConfig }).catch(() => {});
+      }
+      recordActivity(`เพิ่มบทบาทใหม่: ${name}`, "บันทึกเข้าตารางสิทธิ์ใน Google Sheet", "สมาชิก/สิทธิ์");
+      showToast(`เพิ่มบทบาท "${name}" และบันทึกลง Sheet แล้ว`);
     });
 
     function updatePendingBadges() {
@@ -5161,9 +5462,15 @@
     document.getElementById("hist-type-filter").addEventListener("change", renderMenuHistory);
 
     function updateStockQty(ingId, val) {
-      stockMap[ingId] = Math.max(0, Number(val) || 0);
+      const qty = Math.max(0, Number(val) || 0);
+      stockMap[ingId] = qty;
       renderProcurement();
-      showToast("อัปเดตยอดคงเหลือในคลังและหักลบยอดสั่งซื้อแล้ว");
+      if (typeof GAS_API_URL !== "undefined" && GAS_API_URL) {
+        gasPost({ action: "saveAppConfig", key: "stockMap", value: stockMap }).catch(() => {});
+      }
+      const ing = getIng(ingId);
+      recordActivity(`อัปเดตสต๊อกคงเหลือ: ${ing ? ing.name : ingId}`, `คงเหลือ ${qty} ${ing ? ing.unit : ""}`, "จัดซื้อ/สต๊อก");
+      showToast("อัปเดตยอดคงเหลือในคลังและบันทึกลง Sheet แล้ว");
     }
 
     function renderPriceSpikeAlerts() {
@@ -5265,6 +5572,9 @@
         return;
       }
       user.resetRequested = true;
+      if (typeof syncMembersToApi === "function") {
+        syncMembersToApi(`แจ้งลืมรหัสผ่าน: ${user.id}`, "รอผู้ดูแลระบบรีเซ็ตรหัสผ่านใหม่");
+      }
       recordAccessLog(user.id, "แจ้งลืมรหัสผ่าน");
       msgEl.textContent = `ส่งคำขอรีเซ็ตรหัสผ่านสำหรับ "${user.id}" ไปยังผู้ดูแลระบบ (AdminPure) แล้ว กรุณาติดต่อ Admin เพื่อรับรหัสผ่านใหม่`;
       msgEl.className = "text-xs rounded-lg px-3 py-2 bg-emerald-50 text-emerald-800 border border-emerald-200";
@@ -5419,6 +5729,10 @@
             if (data.appConfig.stockMap && typeof data.appConfig.stockMap === "object") {
               Object.assign(stockMap, data.appConfig.stockMap);
             }
+            if (data.appConfig.brandConfig && typeof data.appConfig.brandConfig === "object") {
+              brandConfig = { ...DEFAULT_BRAND_CONFIG, ...data.appConfig.brandConfig };
+              if (typeof applyBrandConfig === "function") applyBrandConfig();
+            }
           }
           if (Array.isArray(data.activityLogs)) {
             activityLogs = data.activityLogs;
@@ -5503,7 +5817,155 @@
       }
     });
 
+    // --- ADMIN BRAND & LOGO CUSTOMIZATION ---
+    const DEFAULT_BRAND_CONFIG = {
+      logoData: "",
+      logoShape: "circle",
+      headerTitle: "PureFood",
+      headerSub: "ระบบโรงประกอบเลี้ยง",
+      loginTitle: "ระบบโรงประกอบเลี้ยง",
+      loginSub: "Smart Catering & Procurement System"
+    };
+    let brandConfig = { ...DEFAULT_BRAND_CONFIG };
+    try {
+      const savedBrand = JSON.parse(localStorage.getItem("purefood_brand_config") || "null");
+      if (savedBrand && typeof savedBrand === "object") {
+        brandConfig = { ...DEFAULT_BRAND_CONFIG, ...savedBrand };
+      }
+    } catch (e) {}
+
+    function renderLogoInto(boxEl, cfg, iconClass, roundedClass) {
+      if (!boxEl) return;
+      boxEl.classList.remove("rounded-full", "rounded-xl", "rounded-lg");
+      boxEl.classList.add(cfg.logoShape === "rounded" ? roundedClass : "rounded-full");
+      if (cfg.logoData) {
+        boxEl.innerHTML = `<img src="${cfg.logoData}" alt="logo" class="w-full h-full object-cover" />`;
+        boxEl.classList.remove("bg-neutral-900", "text-white");
+        boxEl.classList.add("bg-white");
+      } else {
+        boxEl.innerHTML = `<i data-lucide="chef-hat" class="${iconClass}"></i>`;
+        boxEl.classList.add("bg-neutral-900", "text-white");
+        boxEl.classList.remove("bg-white");
+      }
+    }
+
+    function applyBrandConfig() {
+      const cfg = { ...DEFAULT_BRAND_CONFIG, ...brandConfig };
+      renderLogoInto(document.getElementById("login-logo-box"), cfg, "w-7 h-7", "rounded-xl");
+      renderLogoInto(document.getElementById("header-logo-box"), cfg, "w-4.5 h-4.5", "rounded-lg");
+      renderLogoInto(document.getElementById("brand-preview-logo"), cfg, "w-7 h-7", "rounded-xl");
+
+      const lt = document.getElementById("login-brand-title");
+      const ls = document.getElementById("login-brand-sub");
+      const ht = document.getElementById("header-brand-title");
+      const hs = document.getElementById("header-brand-sub");
+      if (lt) lt.textContent = cfg.loginTitle || DEFAULT_BRAND_CONFIG.loginTitle;
+      if (ls) ls.textContent = cfg.loginSub || DEFAULT_BRAND_CONFIG.loginSub;
+      if (ht) ht.textContent = cfg.headerTitle || DEFAULT_BRAND_CONFIG.headerTitle;
+      if (hs) hs.textContent = cfg.headerSub || DEFAULT_BRAND_CONFIG.headerSub;
+      document.title = `${cfg.headerTitle || "PureFood"} • ${cfg.headerSub || "ระบบโรงประกอบเลี้ยง"}`;
+
+      const iht = document.getElementById("input-brand-header-title");
+      const ihs = document.getElementById("input-brand-header-sub");
+      const ilt = document.getElementById("input-brand-login-title");
+      const ils = document.getElementById("input-brand-login-sub");
+      if (iht && document.activeElement !== iht) iht.value = cfg.headerTitle || "";
+      if (ihs && document.activeElement !== ihs) ihs.value = cfg.headerSub || "";
+      if (ilt && document.activeElement !== ilt) ilt.value = cfg.loginTitle || "";
+      if (ils && document.activeElement !== ils) ils.value = cfg.loginSub || "";
+
+      const shapeRadio = document.querySelector(`input[name="brand-logo-shape"][value="${cfg.logoShape || "circle"}"]`);
+      if (shapeRadio) shapeRadio.checked = true;
+
+      const rmBtn = document.getElementById("btn-remove-brand-logo");
+      if (rmBtn) rmBtn.classList.toggle("hidden", !cfg.logoData);
+
+      try { localStorage.setItem("purefood_brand_config", JSON.stringify(cfg)); } catch (e) {}
+      if (typeof lucide !== "undefined") lucide.createIcons();
+    }
+
+    function compressLogoImage(dataUrl, callback) {
+      const img = new Image();
+      img.onload = () => {
+        const size = 240;
+        const canvas = document.createElement("canvas");
+        canvas.width = size;
+        canvas.height = size;
+        const ctx = canvas.getContext("2d");
+        const scale = Math.max(size / img.width, size / img.height);
+        const w = img.width * scale;
+        const h = img.height * scale;
+        ctx.drawImage(img, (size - w) / 2, (size - h) / 2, w, h);
+        // Try crisp PNG first if small enough for Google Sheet cell limit, else JPEG
+        let out = canvas.toDataURL("image/png");
+        if (out.length > 35000) out = canvas.toDataURL("image/jpeg", 0.84);
+        callback(out);
+      };
+      img.src = dataUrl;
+    }
+
+    document.getElementById("btn-pick-brand-logo")?.addEventListener("click", () => {
+      document.getElementById("brand-logo-input")?.click();
+    });
+
+    document.getElementById("brand-logo-input")?.addEventListener("change", (e) => {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        compressLogoImage(ev.target.result, (compressed) => {
+          brandConfig.logoData = compressed;
+          applyBrandConfig();
+          showToast("อัปโหลดตัวอย่างโลโก้แล้ว กด 'บันทึกการปรับแต่งแบรนด์' เพื่อบันทึกถาวร");
+        });
+      };
+      reader.readAsDataURL(file);
+    });
+
+    document.querySelectorAll('input[name="brand-logo-shape"]').forEach(r => {
+      r.addEventListener("change", (e) => {
+        brandConfig.logoShape = e.target.value;
+        applyBrandConfig();
+      });
+    });
+
+    document.getElementById("btn-remove-brand-logo")?.addEventListener("click", () => {
+      brandConfig.logoData = "";
+      const inp = document.getElementById("brand-logo-input");
+      if (inp) inp.value = "";
+      applyBrandConfig();
+    });
+
+    document.getElementById("btn-brand-reset")?.addEventListener("click", () => {
+      brandConfig = { ...DEFAULT_BRAND_CONFIG };
+      applyBrandConfig();
+      if (typeof GAS_API_URL !== "undefined" && GAS_API_URL) {
+        gasPost({ action: "saveAppConfig", key: "brandConfig", value: brandConfig }).catch(() => {});
+      }
+      recordActivity("คืนค่าแบรนด์และโลโก้เริ่มต้น", "กลับไปใช้ไอคอนและชื่อระบบมาตรฐาน", "ตั้งค่าระบบ");
+      showToast("คืนค่าโลโก้และชื่อระบบเริ่มต้นแล้ว");
+    });
+
+    document.getElementById("btn-save-brand-config")?.addEventListener("click", async () => {
+      brandConfig.headerTitle = (document.getElementById("input-brand-header-title")?.value || "").trim() || DEFAULT_BRAND_CONFIG.headerTitle;
+      brandConfig.headerSub = (document.getElementById("input-brand-header-sub")?.value || "").trim() || DEFAULT_BRAND_CONFIG.headerSub;
+      brandConfig.loginTitle = (document.getElementById("input-brand-login-title")?.value || "").trim() || DEFAULT_BRAND_CONFIG.loginTitle;
+      brandConfig.loginSub = (document.getElementById("input-brand-login-sub")?.value || "").trim() || DEFAULT_BRAND_CONFIG.loginSub;
+      applyBrandConfig();
+      if (typeof GAS_API_URL !== "undefined" && GAS_API_URL) {
+        showLoading("กำลังบันทึกการปรับแต่ง...", "กำลังซิงก์โลโก้และชื่อแบรนด์ขึ้น Google Sheet");
+        try {
+          await gasPost({ action: "saveAppConfig", key: "brandConfig", value: brandConfig });
+        } finally {
+          hideLoading();
+        }
+      }
+      recordActivity("ปรับแต่งโลโก้และชื่อระบบ", `${brandConfig.headerTitle} / ${brandConfig.loginTitle}`, "ตั้งค่าระบบ");
+      showToast("บันทึกโลโก้และการปรับแต่งแบรนด์เรียบร้อยแล้ว!");
+    });
+
     // --- INIT ---
+    applyBrandConfig();
     populateZoneSelects();
     updateApiStatusBadge();
     fetchRealIpAndGeo();
