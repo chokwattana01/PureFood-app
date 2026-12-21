@@ -273,6 +273,63 @@
         break-after: auto;
       }
     }
+    /* Floating Chat-Style Recipe Cart Drawer */
+    .cart-drawer-panel {
+      position: fixed;
+      right: 20px;
+      bottom: 20px;
+      z-index: 48;
+      width: min(620px, calc(100vw - 24px));
+      max-height: min(84vh, 760px);
+      display: flex;
+      flex-direction: column;
+      transform-origin: bottom right;
+      transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.2s ease, visibility 0.2s ease;
+    }
+    .cart-drawer-panel.cart-closed {
+      opacity: 0;
+      transform: translateY(18px) scale(0.92);
+      pointer-events: none;
+      visibility: hidden;
+    }
+    .cart-drawer-panel.cart-open {
+      opacity: 1;
+      transform: translateY(0) scale(1);
+      pointer-events: auto;
+      visibility: visible;
+    }
+    #cart-fab-btn {
+      position: fixed;
+      right: 20px;
+      bottom: 20px;
+      z-index: 47;
+      transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.18s ease, box-shadow 0.2s ease;
+    }
+    #cart-fab-btn.fab-hidden {
+      opacity: 0;
+      transform: translateY(12px) scale(0.85);
+      pointer-events: none;
+    }
+    @keyframes cartBadgePop {
+      0% { transform: scale(1); }
+      40% { transform: scale(1.22); }
+      100% { transform: scale(1); }
+    }
+    .cart-badge-pop {
+      animation: cartBadgePop 0.32s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    @media (max-width: 640px) {
+      .cart-drawer-panel {
+        right: 12px;
+        bottom: 12px;
+        width: calc(100vw - 24px);
+        max-height: 82vh;
+      }
+      #cart-fab-btn {
+        right: 16px;
+        bottom: 16px;
+      }
+    }
   </style>
 </head>
 <body class="bg-slate-50 text-slate-800 antialiased min-h-screen">
@@ -808,34 +865,44 @@
           </div>
         </div>
 
-        <!-- Catalog + Slot Cart Split Layout -->
-        <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-          <!-- Left: Draggable Recipe Catalog Grid -->
-          <div id="recipes-catalog-col" class="lg:col-span-5">
-            <div class="text-[11px] text-slate-500 mb-2 flex items-center gap-1.5">
-              <i data-lucide="grip-vertical" class="w-3.5 h-3.5 text-emerald-600"></i>
-              <span>ลากการ์ดเมนูไปวางในช่องฝั่งขวา หรือกดปุ่ม <strong>+ เลือกใส่ช่อง</strong> ได้เลย</span>
+        <!-- Full-width Recipe Catalog + Floating Chat-Style Cart -->
+        <div class="w-full">
+          <div id="recipes-catalog-col" class="w-full">
+            <div class="text-[11px] text-slate-500 mb-3 flex flex-wrap items-center justify-between gap-2">
+              <div class="flex items-center gap-1.5">
+                <i data-lucide="grip-vertical" class="w-3.5 h-3.5 text-emerald-600"></i>
+                <span>กดปุ่ม <strong>+ เลือกใส่ช่อง</strong> หรือเปิดหน้าต่าง <strong>ตะกร้าเมนู</strong> มุมขวาล่างเพื่อลากวางจัดตารางได้เลย</span>
+              </div>
+              <button type="button" onclick="toggleRecipeCart()" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-slate-900 hover:bg-slate-800 text-white text-[11px] font-semibold transition shadow-sm no-print">
+                <i data-lucide="shopping-basket" class="w-3.5 h-3.5"></i>
+                <span>เปิด/ปิดตะกร้าเมนู</span>
+              </button>
             </div>
-            <div id="recipes-grid" class="grid grid-cols-1 gap-3.5 max-h-[820px] overflow-y-auto pr-1"></div>
+            <div id="recipes-grid" class="grid grid-cols-1 gap-3.5 pb-20"></div>
           </div>
 
-          <!-- Right: Structured Drag & Drop Slot Cart -->
-          <div id="recipes-cart-col" class="lg:col-span-7 lg:sticky lg:top-20 bg-white rounded-2xl border-2 border-emerald-200 shadow-md overflow-hidden">
-            <div class="bg-gradient-to-r from-emerald-700 to-teal-700 text-white px-5 py-3.5 flex flex-wrap items-center justify-between gap-2">
-              <div class="flex items-center gap-2">
-                <i data-lucide="shopping-basket" class="w-5 h-5 text-emerald-200"></i>
-                <div>
-                  <h3 class="font-bold text-sm">ตะกร้าจัดตารางเมนูอาหาร (ลากวางหรือกดเลือก)</h3>
-                  <p class="text-[11px] text-emerald-100">ของคาว 6 มื้อ • ของหวาน 2 มื้อ • ผลไม้ 1 เมนู • เมนูพิเศษไม่จำกัด</p>
+          <!-- Floating Chat-Style Cart Window -->
+          <div id="recipes-cart-col" class="cart-drawer-panel cart-closed bg-white rounded-2xl border border-slate-200 shadow-2xl overflow-hidden no-print" role="dialog" aria-label="ตะกร้าจัดตารางเมนูอาหาร">
+            <div class="bg-gradient-to-r from-emerald-700 to-teal-700 text-white px-4 py-3 flex items-center justify-between gap-2 shrink-0 select-none">
+              <div class="flex items-center gap-2.5 min-w-0">
+                <i data-lucide="shopping-basket" class="w-5 h-5 text-emerald-200 shrink-0"></i>
+                <div class="min-w-0">
+                  <h3 class="font-bold text-sm truncate">ตะกร้าจัดตารางเมนูอาหาร</h3>
+                  <p class="text-[11px] text-emerald-100 truncate">ของคาว 6 มื้อ • ของหวาน 2 มื้อ • ผลไม้ 1 เมนู • พิเศษไม่จำกัด</p>
                 </div>
               </div>
-              <span id="cart-count-badge" class="px-2.5 py-1 rounded-full bg-white/20 text-white text-xs font-bold">0 เมนู</span>
+              <div class="flex items-center gap-1.5 shrink-0">
+                <span id="cart-count-badge" class="px-2.5 py-1 rounded-full bg-white/20 text-white text-xs font-bold tabular-nums">0 เมนู</span>
+                <button type="button" onclick="toggleRecipeCart(false)" class="p-1.5 rounded-lg hover:bg-white/15 text-white transition" title="ย่อหน้าต่างตะกร้า (Esc)" aria-label="ปิดหน้าต่างตะกร้า">
+                  <i data-lucide="minus" class="w-4 h-4"></i>
+                </button>
+              </div>
             </div>
 
-            <div class="p-4 space-y-4">
+            <div class="p-3.5 sm:p-4 space-y-3 overflow-y-auto flex-1 min-h-0">
               <!-- Send Mode -->
               <div class="bg-slate-50 border border-slate-200 rounded-xl p-2.5 flex items-center justify-end">
-                <div class="flex items-center gap-4 text-[11px]">
+                <div class="flex flex-wrap items-center gap-3 text-[11px]">
                   <label class="flex items-center gap-1.5 text-slate-700 cursor-pointer">
                     <input type="radio" name="cart-send-mode" value="replace" checked class="accent-emerald-600" />
                     <span>จัดเป็นรอบใหม่ (แทนที่เดิม)</span>
@@ -848,20 +915,27 @@
               </div>
 
               <!-- Structured Slot Sections -->
-              <div id="recipe-cart-items" class="space-y-4 max-h-[540px] overflow-y-auto pr-1"></div>
+              <div id="recipe-cart-items" class="space-y-3.5"></div>
+            </div>
 
-              <!-- Cart Footer & Next Button -->
-              <div class="pt-3 border-t border-slate-200 flex flex-wrap items-center justify-between gap-2">
-                <button type="button" id="btn-clear-cart" class="px-3.5 py-2.5 rounded-xl border border-slate-300 hover:bg-slate-50 text-slate-600 text-xs font-semibold transition">
-                  ล้างช่องทั้งหมด
-                </button>
-                <button type="button" id="btn-cart-next" class="flex-1 sm:flex-none flex items-center justify-center gap-2 px-6 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:bg-slate-300 disabled:cursor-not-allowed text-white text-sm font-bold shadow-md shadow-emerald-600/20 transition">
-                  <span>ถัดไป: ส่งเข้าระบบจัดซื้อ</span>
-                  <i data-lucide="arrow-right" class="w-4 h-4"></i>
-                </button>
-              </div>
+            <!-- Sticky Cart Footer & Next Button -->
+            <div class="px-4 py-3 bg-white border-t border-slate-200 flex flex-wrap items-center justify-between gap-2 shrink-0">
+              <button type="button" id="btn-clear-cart" class="px-3.5 py-2 rounded-xl border border-slate-300 hover:bg-slate-50 text-slate-600 text-xs font-semibold transition">
+                ล้างช่องทั้งหมด
+              </button>
+              <button type="button" id="btn-cart-next" class="flex-1 sm:flex-none flex items-center justify-center gap-2 px-5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 disabled:bg-slate-300 disabled:cursor-not-allowed text-white text-sm font-bold shadow-md transition">
+                <span>ถัดไป: ส่งเข้าระบบจัดซื้อ</span>
+                <i data-lucide="arrow-right" class="w-4 h-4"></i>
+              </button>
             </div>
           </div>
+
+          <!-- Floating Chat-Style Toggle Button -->
+          <button type="button" id="cart-fab-btn" onclick="toggleRecipeCart(true)" class="fab-hidden no-print flex items-center gap-2.5 pl-4 pr-3.5 py-3 rounded-full bg-slate-900 hover:bg-slate-800 active:scale-95 text-white shadow-xl border border-white/10" title="เปิดตะกร้าจัดตารางเมนู">
+            <i data-lucide="shopping-basket" class="w-5 h-5"></i>
+            <span class="text-sm font-semibold">ตะกร้าเมนู</span>
+            <span id="cart-fab-badge" class="min-w-[24px] h-6 px-2 rounded-full bg-emerald-500 text-white text-xs font-bold flex items-center justify-center tabular-nums">0</span>
+          </button>
         </div>
       </section>
 
@@ -2329,6 +2403,7 @@
       if (tabName === "dashboard") renderDashboard();
       if (tabName === "database") renderDatabase();
       if (tabName === "recipes") renderRecipes();
+      syncFloatingCartVisibility(tabName);
       if (tabName === "procurement") renderProcurement();
       if (tabName === "summary") renderSummary();
       if (tabName === "menu-history") renderMenuHistory();
@@ -2724,6 +2799,17 @@
       const totalFilled = countFilledCartMenus();
       const badge = document.getElementById("cart-count-badge");
       if (badge) badge.textContent = `${totalFilled} เมนู`;
+      const fabBadge = document.getElementById("cart-fab-badge");
+      if (fabBadge) {
+        const prev = Number(fabBadge.dataset.count || 0);
+        fabBadge.textContent = `${totalFilled}`;
+        fabBadge.dataset.count = String(totalFilled);
+        if (totalFilled > prev && !isRecipeCartOpen) {
+          fabBadge.classList.remove("cart-badge-pop");
+          void fabBadge.offsetWidth;
+          fabBadge.classList.add("cart-badge-pop");
+        }
+      }
 
       const nextBtn = document.getElementById("btn-cart-next");
       if (nextBtn) nextBtn.disabled = totalFilled === 0;
@@ -2836,31 +2922,67 @@
       renderRecipes();
     }
 
+    let isRecipeCartOpen = localStorage.getItem("purefood_cart_open") === "1";
+
+    function syncFloatingCartVisibility(activeTab) {
+      const cartDrawer = document.getElementById("recipes-cart-col");
+      const fabBtn = document.getElementById("cart-fab-btn");
+      if (!cartDrawer || !fabBtn) return;
+      const tabPanel = document.getElementById("tab-recipes");
+      const onRecipesTab = activeTab ? (activeTab === "recipes") : Boolean(tabPanel && !tabPanel.classList.contains("hidden"));
+      if (!onRecipesTab) {
+        cartDrawer.classList.remove("cart-open");
+        cartDrawer.classList.add("cart-closed");
+        fabBtn.classList.add("fab-hidden");
+        return;
+      }
+      if (isRecipeCartOpen) {
+        cartDrawer.classList.remove("cart-closed");
+        cartDrawer.classList.add("cart-open");
+        fabBtn.classList.add("fab-hidden");
+      } else {
+        cartDrawer.classList.remove("cart-open");
+        cartDrawer.classList.add("cart-closed");
+        fabBtn.classList.remove("fab-hidden");
+      }
+    }
+
+    function toggleRecipeCart(forceState) {
+      if (typeof forceState === "boolean") {
+        isRecipeCartOpen = forceState;
+      } else {
+        isRecipeCartOpen = !isRecipeCartOpen;
+      }
+      try { localStorage.setItem("purefood_cart_open", isRecipeCartOpen ? "1" : "0"); } catch (e) {}
+      syncFloatingCartVisibility("recipes");
+      if (window.lucide) lucide.createIcons();
+    }
+
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape" && isRecipeCartOpen) {
+        const tabPanel = document.getElementById("tab-recipes");
+        if (tabPanel && !tabPanel.classList.contains("hidden")) {
+          toggleRecipeCart(false);
+        }
+      }
+    });
+
     function applyRecipeColLayout() {
       const grid = document.getElementById("recipes-grid");
       const catCol = document.getElementById("recipes-catalog-col");
-      const cartCol = document.getElementById("recipes-cart-col");
       if (grid) {
         if (recipeCols === 1) {
-          grid.className = "grid grid-cols-1 gap-3.5 max-h-[820px] overflow-y-auto pr-1";
+          grid.className = "grid grid-cols-1 gap-3.5 pb-20";
         } else if (recipeCols === 2) {
-          grid.className = "grid grid-cols-1 sm:grid-cols-2 gap-3 max-h-[820px] overflow-y-auto pr-1";
+          grid.className = "grid grid-cols-1 sm:grid-cols-2 gap-3.5 pb-20";
         } else {
-          grid.className = "grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-2.5 max-h-[820px] overflow-y-auto pr-1";
+          grid.className = "grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 pb-20";
         }
       }
-      if (catCol && cartCol) {
-        if (recipeCols === 1) {
-          catCol.className = "lg:col-span-5";
-          cartCol.className = "lg:col-span-7 lg:sticky lg:top-20 bg-white rounded-2xl border-2 border-emerald-200 shadow-md overflow-hidden";
-        } else if (recipeCols === 2) {
-          catCol.className = "lg:col-span-6";
-          cartCol.className = "lg:col-span-6 lg:sticky lg:top-20 bg-white rounded-2xl border-2 border-emerald-200 shadow-md overflow-hidden";
-        } else {
-          catCol.className = "lg:col-span-7";
-          cartCol.className = "lg:col-span-5 lg:sticky lg:top-20 bg-white rounded-2xl border-2 border-emerald-200 shadow-md overflow-hidden";
-        }
+      if (catCol) {
+        catCol.className = "w-full";
       }
+      syncFloatingCartVisibility();
       [1, 2, 3].forEach(n => {
         const btn = document.getElementById(`btn-rec-col-${n}`);
         if (!btn) return;
