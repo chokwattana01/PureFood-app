@@ -1045,6 +1045,10 @@
                 <i data-lucide="plus" class="w-3.5 h-3.5"></i>
                 <span>เพิ่มเมนูพิเศษ</span>
               </button>
+              <button type="button" id="btn-reset-custom-prices" onclick="resetAllCustomPrices()" class="hidden flex items-center gap-1.5 px-3 py-2 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-300 text-xs font-semibold transition" title="ล้างราคาที่แก้เองทั้งหมด กลับไปใช้ราคากลาง AI">
+                <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
+                <span>รีเซ็ตเป็นราคากลาง<span id="reset-custom-prices-count"></span></span>
+              </button>
             </div>
           </div>
 
@@ -1934,10 +1938,7 @@
     ];
 
     // รายการสั่งซื้อเพิ่มเติมประจำรอบ (บรรจุภัณฑ์ / วัสดุประกอบเลี้ยง / เครื่องปรุงสั่งเพิ่มนอกเหนือจากสูตร)
-    let supplyItems = [
-      { id: "sup_5", ingId: "ing_27", qty: 10, overridePrice: null },
-      { id: "sup_6", ingId: "ing_29", qty: 3, overridePrice: null }
-    ];
+    let supplyItems = [];
     // สต็อกคงเหลือในคลัง (สำหรับหมวดเครื่องปรุง, บรรจุภัณฑ์, วัสดุประกอบเลี้ยง)
     let stockMap = {
       ing_20: 1.5, // น้ำตาลทราย คงเหลือ 1.5 กก.
@@ -2130,9 +2131,112 @@
       return ingredients.find(i => i.id === id);
     }
 
+    let customPricesMap = {};
+    try {
+      const cachedCP = localStorage.getItem("purefood_custom_prices_map");
+      if (cachedCP) customPricesMap = JSON.parse(cachedCP) || {};
+    } catch (e) {}
+
+    function persistCustomPricesMap() {
+      try { localStorage.setItem("purefood_custom_prices_map", JSON.stringify(customPricesMap)); } catch (e) {}
+      if (typeof window.pauseLiveSyncTemporarily === "function") window.pauseLiveSyncTemporarily(10000);
+      if (typeof GAS_API_URL !== "undefined" && GAS_API_URL) {
+        gasPost({ action: "saveAppConfig", key: "customPricesMap", value: customPricesMap }).catch(() => {});
+      }
+    }
+
+    function applyCustomPriceToAllMatching(ingId, newPrice) {
+      const ing = getIng(ingId);
+      const p = Number(newPrice);
+      if (!ingId || isNaN(p) || p < 0) return;
+
+      customPricesMap[ingId] = {
+        price: p,
+        basePrice: ing ? Number(ing.price) || 0 : 0,
+        updatedAt: new Date().toISOString(),
+        updatedBy: (typeof currentUser !== "undefined" && currentUser) ? (currentUser.name || currentUser.id || "ผู้ใช้") : "ผู้ใช้"
+      };
+
+      // Update every matching item in procurementRows, supplyItems, and mealSeasoningOverrides
+      (procurementRows || []).forEach(r => {
+        (r.items1 || []).forEach(it => { if (it.ingId === ingId) it.overridePrice = p; });
+        (r.items2 || []).forEach(it => { if (it.ingId === ingId) it.overridePrice = p; });
+      });
+      (supplyItems || []).forEach(s => { if (s.ingId === ingId) s.overridePrice = p; });
+      if (typeof mealSeasoningOverrides === "object" && mealSeasoningOverrides) {
+        if (ing && Number(ing.zone) === 8) mealSeasoningOverrides[ingId] = p;
+      }
+
+      persistCustomPricesMap();
+      if (ing) {
+        recordActivity(`แก้ราคาแยกฐานข้อมูล: ${ing.name}`, `อัปเดตทุกมื้อที่ตรงกันเป็น ${p}฿ (ราคากลาง AI: ${ing.price}฿)`, "จัดซื้อ/ราคาเฉพาะหน้า");
+        showToast(`ปรับราคา "${ing.name}" เป็น ${p} ฿ ครบทุกมื้อแล้ว (เก็บแยกจากราคากลาง AI)`, "warning");
+      }
+      updateResetPricesBtnBadge();
+    }
+
+    function resetCustomPrice(ingId) {
+      const ing = getIng(ingId);
+      delete customPricesMap[ingId];
+      (procurementRows || []).forEach(r => {
+        (r.items1 || []).forEach(it => { if (it.ingId === ingId) it.overridePrice = null; });
+        (r.items2 || []).forEach(it => { if (it.ingId === ingId) it.overridePrice = null; });
+      });
+      (supplyItems || []).forEach(s => { if (s.ingId === ingId) s.overridePrice = null; });
+      if (typeof mealSeasoningOverrides === "object" && mealSeasoningOverrides) {
+        delete mealSeasoningOverrides[ingId];
+      }
+      persistCustomPricesMap();
+      if (ing) {
+        recordActivity(`รีเซ็ตเป็นราคากลาง: ${ing.name}`, `กลับไปใช้ราคากลาง ${ing.price}฿`, "จัดซื้อ/ราคาเฉพาะหน้า");
+        showToast(`รีเซ็ต "${ing.name}" กลับเป็นราคากลาง ${ing.price} ฿ แล้ว`);
+      }
+      updateResetPricesBtnBadge();
+      if (typeof renderProcurement === "function") renderProcurement();
+    }
+
+    function resetAllCustomPrices() {
+      const count = Object.keys(customPricesMap || {}).length;
+      if (count === 0) {
+        showToast("ทุกรายการใช้ราคากลางอยู่แล้วครับ");
+        return;
+      }
+      if (!confirm(`ยืนยันการรีเซ็ตราคาที่ปรับเองทั้งหมด ${count} รายการ กลับไปใช้ราคากลาง AI/ฐานข้อมูล?`)) return;
+      customPricesMap = {};
+      (procurementRows || []).forEach(r => {
+        (r.items1 || []).forEach(it => { it.overridePrice = null; });
+        (r.items2 || []).forEach(it => { it.overridePrice = null; });
+      });
+      (supplyItems || []).forEach(s => { s.overridePrice = null; });
+      if (typeof mealSeasoningOverrides === "object" && mealSeasoningOverrides) {
+        Object.keys(mealSeasoningOverrides).forEach(k => delete mealSeasoningOverrides[k]);
+      }
+      persistCustomPricesMap();
+      recordActivity("รีเซ็ตราคาที่ปรับเองทั้งหมด", `คืนค่า ${count} รายการกลับเป็นราคากลาง`, "จัดซื้อ/ราคาเฉพาะหน้า");
+      showToast(`รีเซ็ตทั้งหมด ${count} รายการกลับเป็นราคากลางเรียบร้อย`);
+      updateResetPricesBtnBadge();
+      if (typeof renderProcurement === "function") renderProcurement();
+    }
+
+    function updateResetPricesBtnBadge() {
+      const btn = document.getElementById("btn-reset-custom-prices");
+      if (!btn) return;
+      const count = Object.keys(customPricesMap || {}).length;
+      const span = document.getElementById("reset-custom-prices-count");
+      if (span) span.textContent = count > 0 ? ` (${count})` : "";
+      if (count > 0) {
+        btn.classList.remove("hidden");
+      } else {
+        btn.classList.add("hidden");
+      }
+    }
+
     function getEffectivePrice(item) {
       if (item.overridePrice !== null && item.overridePrice !== "" && !isNaN(item.overridePrice)) {
         return Number(item.overridePrice);
+      }
+      if (customPricesMap && customPricesMap[item.ingId] && !isNaN(customPricesMap[item.ingId].price)) {
+        return Number(customPricesMap[item.ingId].price);
       }
       const ing = getIng(item.ingId);
       return ing ? ing.price : 0;
@@ -3811,6 +3915,7 @@
     }
 
     function renderProcurement() {
+      updateResetPricesBtnBadge();
       const tbody = document.getElementById("overview-tbody");
       const curryRecipes = recipes.filter(r => r.category === "เมนูแกง");
       const soupRecipes = recipes.filter(r => r.category === "เมนูต้ม");
@@ -4109,6 +4214,7 @@
         showToast(`เพิ่ม "${name}" (${unit}) เข้าฐานข้อมูลและรายการสั่งซื้อแล้ว`);
       }
       supplyItems.push({ id: "sup_" + Date.now(), ingId: ing.id, qty: 1, overridePrice: null });
+      if (typeof window.saveDraftLocalImmediate === "function") window.saveDraftLocalImmediate();
       renderProcurement();
     }
 
@@ -4120,30 +4226,29 @@
       } else if (field === "overridePrice") {
         const ing = getIng(it.ingId);
         const newP = Number(val);
-        const oldP = getEffectivePrice(it);
-        it.overridePrice = newP;
-        if (ing && newP !== ing.price) {
-          recordActivity(`แก้ราคาเฉพาะหน้า: ${ing.name}`, `หมวดเครื่องปรุง/บรรจุภัณฑ์/วัสดุ (${oldP}฿ → ${newP}฿)`, "จัดซื้อ/ราคาเฉพาะหน้า");
-          showToast(`ปรับราคา "${ing.name}" เป็น ${newP} ฿ (บันทึกประวัติแล้ว ไม่ทับฐานข้อมูลกลาง)`, "warning");
+        if (ing && newP === Number(ing.price)) {
+          resetCustomPrice(it.ingId);
+          return;
         }
+        applyCustomPriceToAllMatching(it.ingId, newP);
       }
       renderProcurement();
     }
 
     function deleteSupplyItem(supId) {
       supplyItems = supplyItems.filter(s => s.id !== supId);
+      if (typeof saveDraftLocalImmediate === "function") saveDraftLocalImmediate();
       renderProcurement();
     }
 
     function updateMealSeasoningPrice(ingId, val) {
       const ing = getIng(ingId);
       const newP = Number(val);
-      const oldP = mealSeasoningOverrides[ingId] !== undefined ? Number(mealSeasoningOverrides[ingId]) : (ing ? ing.price : 0);
-      mealSeasoningOverrides[ingId] = newP;
-      if (ing && newP !== ing.price) {
-        recordActivity(`แก้ราคาเครื่องปรุง: ${ing.name}`, `หมวดของเครื่องปรุงรวม (${oldP}฿ → ${newP}฿)`, "จัดซื้อ/ราคาเฉพาะหน้า");
-        showToast(`ปรับราคา "${ing.name}" เป็น ${newP} ฿ (บันทึกประวัติแล้ว ไม่ทับฐานข้อมูลกลาง)`, "warning");
+      if (ing && newP === Number(ing.price)) {
+        resetCustomPrice(ingId);
+        return;
       }
+      applyCustomPriceToAllMatching(ingId, newP);
       renderProcurement();
     }
 
@@ -4287,12 +4392,11 @@
       } else if (field === "overridePrice") {
         const ing = getIng(item.ingId);
         const newP = Number(val);
-        const oldP = getEffectivePrice(item);
-        item.overridePrice = newP;
-        if (ing && newP !== ing.price) {
-          recordActivity(`แก้ราคาเฉพาะมื้อ: ${ing.name}`, `${row.date} (${row.meal}) • ${oldP}฿ → ${newP}฿`, "จัดซื้อ/ราคาเฉพาะหน้า");
-          showToast(`ปรับราคา "${ing.name}" เฉพาะมื้อนี้เป็น ${newP} ฿ (บันทึกประวัติแล้ว ไม่ทับฐานข้อมูลกลาง)`, "warning");
+        if (ing && newP === Number(ing.price)) {
+          resetCustomPrice(item.ingId);
+          return;
         }
+        applyCustomPriceToAllMatching(item.ingId, newP);
       }
       renderProcurement();
     }
@@ -6537,7 +6641,8 @@
       try {
         const data = await gasGet("getAll");
         if (data && data.status === "ok") {
-          if (Array.isArray(data.ingredients) && data.ingredients.length > 0) {
+          const allowDbOverwrite = (typeof window.pauseLiveSyncTemporarily !== 'function') || (!document.querySelector('[id^="modal-"]:not(.hidden)') && !(document.activeElement && document.activeElement.closest('#tab-database')));
+          if (allowDbOverwrite && Array.isArray(data.ingredients) && data.ingredients.length > 0) {
             const validIngs = data.ingredients
               .filter(i => i && i.name && String(i.name).trim() !== "")
               .map(i => ({
@@ -6579,6 +6684,11 @@
             if (data.appConfig.historyFilesMap && typeof data.appConfig.historyFilesMap === "object") {
               historyFilesMap = data.appConfig.historyFilesMap;
               try { localStorage.setItem("purefood_history_files_map", JSON.stringify(historyFilesMap)); } catch (e) {}
+            }
+            if (data.appConfig.customPricesMap && typeof data.appConfig.customPricesMap === "object") {
+              customPricesMap = data.appConfig.customPricesMap;
+              try { localStorage.setItem("purefood_custom_prices_map", JSON.stringify(customPricesMap)); } catch (e) {}
+              updateResetPricesBtnBadge();
             }
             if (data.appConfig.liveWorkspaceDraft && typeof data.appConfig.liveWorkspaceDraft === "object") {
               if (typeof applyRemoteWorkspaceDraft === "function") {
@@ -7412,15 +7522,28 @@
     return Boolean(shell && !shell.classList.contains("hidden") && typeof currentUser !== "undefined" && currentUser);
   }
 
+  let liveSyncPausedUntil = 0;
+  window.pauseLiveSyncTemporarily = function(ms) {
+    liveSyncPausedUntil = Math.max(liveSyncPausedUntil, Date.now() + (Number(ms) || 12000));
+  };
+
+  function isAnyModalOpen() {
+    return Boolean(document.querySelector('[id^="modal-"]:not(.hidden)'));
+  }
+
   function isUserActivelyTyping() {
+    if (Date.now() < liveSyncPausedUntil) return true;
+    if (isAnyModalOpen()) return true;
     const el = document.activeElement;
     if (!el) return false;
     const tag = el.tagName;
     if (tag !== "INPUT" && tag !== "TEXTAREA" && tag !== "SELECT") return false;
     return Boolean(
       el.closest("#tab-procurement") ||
+      el.closest("#tab-database") ||
       el.closest("#recipes-cart-col") ||
       el.closest("#tab-recipes") ||
+      el.closest("#tab-security") ||
       el.closest("#j6-pane-chat")
     );
   }
@@ -7434,6 +7557,7 @@
       tab: getActiveTabName(),
       cartSlots: (typeof cartSlots !== "undefined" && cartSlots) ? cartSlots : null,
       procurementRows: (typeof procurementRows !== "undefined" && Array.isArray(procurementRows)) ? procurementRows : [],
+      supplyItems: (typeof supplyItems !== "undefined" && Array.isArray(supplyItems)) ? supplyItems : [],
       stockMap: (typeof stockMap !== "undefined" && stockMap) ? stockMap : {}
     };
   }
@@ -7467,7 +7591,7 @@
     pill.title = tipParts.join("\n");
   }
 
-  function saveDraftLocalImmediate() {
+  window.saveDraftLocalImmediate = function saveDraftLocalImmediate() {
     try {
       const now = Date.now();
       localDraftTs = now;
@@ -7523,6 +7647,9 @@
       if (Array.isArray(d.procurementRows) && d.procurementRows.length > 0) {
         procurementRows = d.procurementRows;
       }
+      if (Array.isArray(d.supplyItems)) {
+        supplyItems = d.supplyItems;
+      }
       if (d.stockMap && typeof d.stockMap === "object" && typeof stockMap === "object") {
         Object.assign(stockMap, d.stockMap);
       }
@@ -7548,6 +7675,9 @@
     }
     if (Array.isArray(remote.procurementRows) && remote.procurementRows.length > 0) {
       procurementRows = remote.procurementRows;
+    }
+    if (Array.isArray(remote.supplyItems)) {
+      supplyItems = remote.supplyItems;
     }
     if (remote.stockMap && typeof remote.stockMap === "object" && typeof stockMap === "object") {
       Object.assign(stockMap, remote.stockMap);
@@ -7595,17 +7725,27 @@
     );
     if (!inWorkingArea) return;
     if (t.matches("input, select, textarea, button")) {
-      setTimeout(saveDraftLocalImmediate, 40);
+      setTimeout(window.saveDraftLocalImmediate, 40);
     }
   }
-  document.addEventListener("input", onWorkspaceMutation, true);
+    document.addEventListener("input", (e) => {
+      if (e.target && (e.target.closest("#tab-database") || e.target.closest('[id^="modal-"]'))) {
+        window.pauseLiveSyncTemporarily(15000);
+      }
+    }, true);
+    document.addEventListener("submit", (e) => {
+      if (e.target && (e.target.id === "form-ingredient" || e.target.id === "form-recipe")) {
+        window.pauseLiveSyncTemporarily(15000);
+      }
+    }, true);
+    document.addEventListener("input", onWorkspaceMutation, true);
   document.addEventListener("change", onWorkspaceMutation, true);
   document.addEventListener("click", (e) => {
     const t = e.target;
     if (!t || !isAppReady()) return;
     if (t.closest("#recipes-cart-col button, #tab-procurement button, #tab-recipes button")) {
       if (t.closest("#j6-mascot-panel")) return;
-      setTimeout(saveDraftLocalImmediate, 120);
+      setTimeout(window.saveDraftLocalImmediate, 120);
     }
   }, true);
 
