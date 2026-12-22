@@ -330,6 +330,135 @@
         bottom: 16px;
       }
     }
+    /* === J6 AI MASCOT CSS START === */
+    #j6-mascot-wrap {
+      position: fixed !important;
+      left: 0;
+      top: 0;
+      z-index: 46;
+      width: 92px;
+      height: 112px;
+      user-select: none;
+      -webkit-user-select: none;
+      touch-action: none;
+      cursor: grab;
+      will-change: transform;
+      transition: opacity 0.25s ease;
+    }
+    #j6-mascot-wrap.mascot-dragging {
+      cursor: grabbing;
+    }
+    #j6-mascot-wrap.mascot-hidden {
+      opacity: 0;
+      pointer-events: none;
+    }
+    #j6-mascot-body {
+      width: 100%;
+      height: 100%;
+      display: flex;
+      align-items: flex-end;
+      justify-content: center;
+      transform-origin: bottom center;
+      transition: transform 0.18s ease;
+    }
+    #j6-mascot-img {
+      width: 90px;
+      height: 108px;
+      object-fit: contain;
+      pointer-events: none;
+      filter: drop-shadow(0 8px 14px rgba(17, 17, 17, 0.22));
+      transform-origin: bottom center;
+      transition: filter 0.18s ease, transform 0.22s ease;
+    }
+    #j6-mascot-wrap.mascot-flip #j6-mascot-img {
+      transform: scaleX(-1);
+    }
+    #j6-mascot-wrap.mascot-dragging #j6-mascot-img {
+      filter: drop-shadow(0 18px 24px rgba(17, 17, 17, 0.3));
+    }
+    #j6-mascot-wrap.mascot-dragging #j6-mascot-body {
+      animation: none !important;
+      transform: scale(1.1) rotate(-5deg);
+    }
+    @keyframes mascotIdleBob {
+      0%, 100% { transform: translateY(0px) rotate(0deg); }
+      50% { transform: translateY(-5px) rotate(1deg); }
+    }
+    @keyframes mascotWalkWaddle {
+      0% { transform: translateY(0px) rotate(-4deg); }
+      25% { transform: translateY(-7px) rotate(0deg); }
+      50% { transform: translateY(0px) rotate(4deg); }
+      75% { transform: translateY(-7px) rotate(0deg); }
+      100% { transform: translateY(0px) rotate(-4deg); }
+    }
+    #j6-mascot-wrap.mascot-idle #j6-mascot-body {
+      animation: mascotIdleBob 2.8s ease-in-out infinite;
+    }
+    #j6-mascot-wrap.mascot-walking #j6-mascot-body {
+      animation: mascotWalkWaddle 0.62s ease-in-out infinite;
+    }
+    #j6-mascot-shadow {
+      position: absolute;
+      bottom: 1px;
+      left: 50%;
+      width: 56px;
+      height: 10px;
+      transform: translateX(-50%);
+      border-radius: 999px;
+      background: radial-gradient(ellipse at center, rgba(17,17,17,0.22) 0%, rgba(17,17,17,0) 72%);
+      pointer-events: none;
+      transition: transform 0.2s ease, opacity 0.2s ease;
+    }
+    #j6-mascot-wrap.mascot-dragging #j6-mascot-shadow {
+      transform: translateX(-50%) scale(0.75);
+      opacity: 0.45;
+    }
+    #j6-mascot-hint {
+      position: fixed;
+      z-index: 46;
+      background: #111111;
+      color: #ffffff;
+      font-size: 11px;
+      font-weight: 600;
+      padding: 6px 11px;
+      border-radius: 999px;
+      white-space: nowrap;
+      box-shadow: 0 8px 20px rgba(17,17,17,0.22);
+      pointer-events: none;
+      transition: opacity 0.25s ease, transform 0.25s ease;
+    }
+    #j6-mascot-panel {
+      position: fixed;
+      z-index: 49;
+      width: min(330px, calc(100vw - 24px));
+      background: #ffffff;
+      border: 1px solid #e2e8f0;
+      border-radius: 18px;
+      box-shadow: 0 20px 44px rgba(17, 17, 17, 0.18), 0 4px 12px rgba(17, 17, 17, 0.08);
+      overflow: hidden;
+      transform-origin: bottom center;
+      transition: opacity 0.2s ease, transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    #j6-mascot-panel.hidden {
+      display: none;
+    }
+    #j6-mascot-restore {
+      position: fixed;
+      left: 16px;
+      bottom: 16px;
+      z-index: 46;
+    }
+    @media (max-width: 640px) {
+      #j6-mascot-wrap {
+        width: 78px;
+        height: 94px;
+      }
+      #j6-mascot-img {
+        width: 76px;
+        height: 90px;
+      }
+    }
+    /* === J6 AI MASCOT CSS END === */
   </style>
 </head>
 <body class="bg-slate-50 text-slate-800 antialiased min-h-screen">
@@ -849,9 +978,9 @@
         </div>
 
         <!-- Sticky Search, Column Switcher, Category Pills & Cart Toggle -->
-        <div class="sticky top-16 z-20 -mx-4 sm:-mx-6 px-4 sm:px-6 py-3 border-b border-slate-200/70 space-y-2.5 no-print" style="background: rgba(244, 244, 242, 0.92); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);">
+        <div id="recipe-sticky-bar" class="sticky z-20 -mx-4 sm:-mx-6 px-4 sm:px-6 py-3 border-b border-slate-200/70 space-y-2.5 no-print" style="top: 116px; background: rgba(244, 244, 242, 0.94); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);">
           <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-2.5">
-            <div class="flex flex-wrap gap-1.5 sm:gap-2" id="recipe-cat-pills"></div>
+            <div class="flex flex-nowrap overflow-x-auto no-scrollbar sm:flex-wrap gap-1.5 sm:gap-2 pb-0.5 sm:pb-0" id="recipe-cat-pills"></div>
             <div class="flex flex-wrap items-center gap-2 shrink-0">
               <div class="inline-flex items-center rounded-xl border border-slate-200 bg-white p-0.5 shadow-sm" title="เลือกจำนวนคอลัมน์แสดงผลสูตรอาหาร">
                 <span class="text-[11px] text-slate-500 px-2 hidden sm:inline">คอลัมน์:</span>
@@ -2421,7 +2550,7 @@
 
       if (tabName === "dashboard") renderDashboard();
       if (tabName === "database") renderDatabase();
-      if (tabName === "recipes") renderRecipes();
+      if (tabName === "recipes") { renderRecipes(); requestAnimationFrame(syncRecipeStickyOffset); }
       syncFloatingCartVisibility(tabName);
       if (tabName === "procurement") renderProcurement();
       if (tabName === "summary") renderSummary();
@@ -2943,6 +3072,15 @@
 
     let isRecipeCartOpen = localStorage.getItem("purefood_cart_open") === "1";
 
+    function syncRecipeStickyOffset() {
+      const bar = document.getElementById("recipe-sticky-bar");
+      const header = document.querySelector("header.pf-header");
+      if (!bar || !header) return;
+      const h = Math.ceil(header.getBoundingClientRect().height);
+      if (h > 0) bar.style.top = h + "px";
+    }
+    window.addEventListener("resize", () => syncRecipeStickyOffset());
+
     function syncFloatingCartVisibility(activeTab) {
       const cartDrawer = document.getElementById("recipes-cart-col");
       const fabBtn = document.getElementById("cart-fab-btn");
@@ -3002,6 +3140,7 @@
         catCol.className = "w-full";
       }
       syncFloatingCartVisibility();
+      syncRecipeStickyOffset();
       [1, 2, 3].forEach(n => {
         const btn = document.getElementById(`btn-rec-col-${n}`);
         if (!btn) return;
@@ -6675,5 +6814,554 @@
     if (GAS_API_URL) { syncFromGoogleSheet(); }
     lucide.createIcons();
   </script>
+<!-- === J6 AI MASCOT START === -->
+<div id="j6-mascot-wrap" class="mascot-idle mascot-hidden no-print" title="ลากเพื่อย้าย หรือคลิกเพื่อแชทและขอคำแนะนำเมนู">
+  <div id="j6-mascot-shadow"></div>
+  <div id="j6-mascot-body">
+    <img id="j6-mascot-img" src="data:image/webp;base64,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" alt="J6 AI Chef Mascot" draggable="false" />
+  </div>
+</div>
+
+<div id="j6-mascot-hint" class="hidden no-print">สวัสดีครับ! คลิกเพื่อแชทถาม AI หรือจัดเมนูได้เลย</div>
+
+<div id="j6-mascot-panel" class="hidden no-print" role="dialog" aria-label="ผู้ช่วย J6 AI แนะนำเมนูและแชท" style="width: min(360px, calc(100vw - 24px));">
+  <div class="bg-slate-900 text-white px-4 py-3 flex items-center justify-between gap-2">
+    <div class="flex items-center gap-2 min-w-0">
+      <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse shrink-0"></span>
+      <div class="min-w-0">
+        <div class="text-xs font-bold truncate">J6 AI Chef Assistant</div>
+        <div class="text-[10px] text-slate-300 truncate">แนะนำเมนูคุ้มงบ & แชทถาม AI</div>
+      </div>
+    </div>
+    <button type="button" id="j6-mascot-close" class="p-1 rounded-lg hover:bg-white/15 text-white transition" title="ปิดหน้าต่าง">
+      <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6 6 18M6 6l12 12"/></svg>
+    </button>
+  </div>
+
+  <!-- 2-Tab Switcher -->
+  <div class="px-3 pt-2.5 pb-1 bg-slate-50 border-b border-slate-200 flex gap-1">
+    <button type="button" id="j6-tab-advice" class="flex-1 py-1.5 rounded-lg text-[11px] font-bold transition bg-white text-slate-900 shadow-sm border border-slate-200">
+      แนะนำชุดเมนู
+    </button>
+    <button type="button" id="j6-tab-chat" class="flex-1 py-1.5 rounded-lg text-[11px] font-bold transition text-slate-500 hover:text-slate-900">
+      แชทถาม AI
+    </button>
+  </div>
+
+  <!-- Tab 1: Smart Cost-Effective Menu Combo -->
+  <div id="j6-pane-advice" class="p-3.5 space-y-3">
+    <div id="j6-mascot-advice" class="text-xs text-slate-700 leading-relaxed space-y-2"></div>
+    <div class="grid grid-cols-2 gap-2">
+      <button type="button" id="j6-btn-next-tip" class="px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-semibold transition">
+        แนะนำชุดคุ้มสุดอีก
+      </button>
+      <button type="button" id="j6-btn-toggle-walk" class="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-[11px] font-semibold transition">
+        เดินอิสระ: เปิด
+      </button>
+    </div>
+    <button type="button" id="j6-btn-hide-mascot" class="w-full py-1.5 rounded-lg text-[11px] text-slate-400 hover:text-slate-600 hover:bg-slate-50 transition">
+      ซ่อนผู้ช่วย AI ชั่วคราว
+    </button>
+  </div>
+
+  <!-- Tab 2: Interactive Gemini AI Chat -->
+  <div id="j6-pane-chat" class="hidden flex flex-col" style="height: 360px;">
+    <div id="j6-chat-messages" class="flex-1 overflow-y-auto p-3 space-y-2.5 bg-slate-50/70 text-xs"></div>
+    <div class="px-3 pt-2 pb-1.5 bg-white border-t border-slate-100 flex flex-wrap gap-1.5">
+      <button type="button" class="j6-quick-prompt px-2 py-1 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-700 text-[10px] font-medium transition" data-prompt="ช่วยจัดชุดเมนู 3 วัน (เช้า/กลางวัน/เย็น) ให้คุ้มงบและไม่ซ้ำรอบล่าสุด">จัดเมนู 3 วันคุ้มงบ</button>
+      <button type="button" class="j6-quick-prompt px-2 py-1 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-700 text-[10px] font-medium transition" data-prompt="แนะนำเมนูยังไม่เคยใช้ที่ต้นทุนประหยัดที่สุดอย่างละ 3 เมนู">เมนูยังไม่เคยใช้</button>
+      <button type="button" class="j6-quick-prompt px-2 py-1 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-700 text-[10px] font-medium transition" data-prompt="เมนูไหนต้นทุนต่ำสุดคุ้มที่สุดในระบบตอนนี้">เมนูงบประหยัดสุด</button>
+    </div>
+    <form id="j6-chat-form" class="p-2.5 bg-white border-t border-slate-200 flex items-center gap-2">
+      <input type="text" id="j6-chat-input" placeholder="พิมพ์ถามเรื่องจัดเมนู, งบ, วัตถุดิบ..." class="flex-1 px-3 py-2 rounded-xl border border-slate-300 text-xs outline-none focus:ring-2 focus:ring-emerald-500" />
+      <button type="submit" id="j6-chat-send" class="px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 disabled:bg-slate-300 text-white text-xs font-semibold transition shrink-0">
+        ส่ง
+      </button>
+    </form>
+  </div>
+</div>
+
+<button type="button" id="j6-mascot-restore" class="hidden no-print flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold shadow-lg transition">
+  <span>เรียก J6 AI</span>
+</button>
+
+<script>
+(function() {
+  const wrap = document.getElementById("j6-mascot-wrap");
+  const panel = document.getElementById("j6-mascot-panel");
+  const hint = document.getElementById("j6-mascot-hint");
+  const restoreBtn = document.getElementById("j6-mascot-restore");
+  const adviceEl = document.getElementById("j6-mascot-advice");
+  const btnWalk = document.getElementById("j6-btn-toggle-walk");
+  const btnNextTip = document.getElementById("j6-btn-next-tip");
+  const btnClose = document.getElementById("j6-mascot-close");
+  const btnHide = document.getElementById("j6-btn-hide-mascot");
+
+  const tabAdvice = document.getElementById("j6-tab-advice");
+  const tabChat = document.getElementById("j6-tab-chat");
+  const paneAdvice = document.getElementById("j6-pane-advice");
+  const paneChat = document.getElementById("j6-pane-chat");
+  const chatMessagesEl = document.getElementById("j6-chat-messages");
+  const chatForm = document.getElementById("j6-chat-form");
+  const chatInput = document.getElementById("j6-chat-input");
+  const chatSend = document.getElementById("j6-chat-send");
+
+  if (!wrap || !panel) return;
+
+  const POS_KEY = "purefood_mascot_pos";
+  const WALK_KEY = "purefood_mascot_walk";
+  const HIDE_KEY = "purefood_mascot_hidden";
+
+  let autoWalk = localStorage.getItem(WALK_KEY) !== "0";
+  let isHidden = localStorage.getItem(HIDE_KEY) === "1";
+  let activeTab = "advice";
+  let isDragging = false;
+  let pointerMoved = false;
+  let dragOffsetX = 0, dragOffsetY = 0;
+  let startClientX = 0, startClientY = 0;
+  let posX = 24, posY = Math.max(140, window.innerHeight - 140);
+  let targetX = posX, targetY = posY;
+  let isMoving = false;
+  let nextWalkAt = Date.now() + 2600;
+  let tipVariant = 0;
+  let hintShownOnce = false;
+  let isSendingChat = false;
+
+  const chatHistory = [
+    { role: "model", text: "สวัสดีครับ! ผม J6 AI Chef พร้อมช่วยจัดเมนูอาหาร คำนวณความคุ้มงบ และเช็กเมนูไม่ให้ซ้ำจากข้อมูลจริงในระบบครับ ลองพิมพ์ถามหรือกดคำถามด่วนด้านล่างได้เลย" }
+  ];
+
+  // Real recipe cost calculation matching calcRowTotal() (skips zone 8 seasonings)
+  function calcRealRecipeCost(r) {
+    if (!r || !Array.isArray(r.items)) return 0;
+    return r.items.reduce((sum, it) => {
+      const ing = (typeof getIng === "function") ? getIng(it.ingId) : null;
+      if (!ing) return sum;
+      if (Number(ing.zone) === 8) return sum;
+      const qty = Number(it.qty) || 0;
+      const price = Number(ing.price) || 0;
+      return sum + (qty * price);
+    }, 0);
+  }
+
+  function escapeHtmlSafe(str) {
+    return String(str || "")
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+  }
+
+  function formatAiText(str) {
+    let s = escapeHtmlSafe(str);
+    s = s.replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>");
+    s = s.replace(/\n/g, "<br>");
+    return s;
+  }
+
+  function renderChatMessages() {
+    if (!chatMessagesEl) return;
+    chatMessagesEl.innerHTML = chatHistory.map(m => {
+      if (m.role === "user") {
+        return `<div class="flex justify-end"><div class="max-w-[85%] px-3 py-2 rounded-2xl rounded-br-sm bg-slate-900 text-white leading-relaxed">${escapeHtmlSafe(m.text)}</div></div>`;
+      }
+      return `<div class="flex justify-start"><div class="max-w-[90%] px-3 py-2 rounded-2xl rounded-bl-sm bg-white border border-slate-200 text-slate-800 leading-relaxed shadow-xs">${formatAiText(m.text)}</div></div>`;
+    }).join("") + (isSendingChat ? `<div class="flex justify-start"><div class="px-3 py-2 rounded-2xl bg-white border border-slate-200 text-slate-400 italic">กำลังคิดคำตอบ...</div></div>` : "");
+    chatMessagesEl.scrollTop = chatMessagesEl.scrollHeight;
+  }
+
+  function buildAiSystemContext() {
+    const allRecs = (typeof recipes !== "undefined" && Array.isArray(recipes)) ? recipes : [];
+    const hist = (typeof menuUsageHistory !== "undefined" && Array.isArray(menuUsageHistory)) ? menuUsageHistory : [];
+    const allIngs = (typeof ingredients !== "undefined" && Array.isArray(ingredients)) ? ingredients : [];
+
+    const usedMap = {};
+    hist.forEach(h => (h.menus || []).forEach(m => { usedMap[m] = (usedMap[m] || 0) + 1; }));
+
+    const recLines = allRecs.slice(0, 140).map(r => {
+      const c = Math.round(calcRealRecipeCost(r));
+      const cat = r.category || r.type || "";
+      const used = usedMap[r.name] || 0;
+      return `${r.name} [${cat}] ~${c}฿ (ใช้แล้ว ${used} ครั้ง)`;
+    });
+
+    const recentHist = hist.slice(-15).map(h => `${h.date || h.sortDate} ${h.meal}: ${(h.menus || []).join(" + ")}`);
+    const topIngs = allIngs.filter(i => Number(i.zone) !== 8).slice(0, 40).map(i => `${i.name}=${i.price}฿/${i.unit}`);
+
+    return [
+      `จำนวนสูตรอาหารทั้งหมด: ${allRecs.length} รายการ`,
+      `สูตรอาหาร (ชื่อ [หมวด] ต้นทุนโดยประมาณ):`,
+      recLines.join("\n"),
+      `ประวัติเมนูที่ใช้ล่าสุด:`,
+      recentHist.length ? recentHist.join("\n") : "ยังไม่มีประวัติ",
+      `ราคาวัตถุดิบตัวอย่าง:`,
+      topIngs.join(", ")
+    ].join("\n");
+  }
+
+  async function sendChatMessage(text) {
+    const msg = String(text || "").trim();
+    if (!msg || isSendingChat) return;
+    chatHistory.push({ role: "user", text: msg });
+    chatInput.value = "";
+    isSendingChat = true;
+    chatSend.disabled = true;
+    renderChatMessages();
+
+    if (typeof GAS_API_URL === "undefined" || !GAS_API_URL) {
+      isSendingChat = false;
+      chatSend.disabled = false;
+      chatHistory.push({ role: "model", text: "ยังไม่ได้เชื่อมต่อ Google Apps Script API จึงยังคุยกับ Gemini AI ไม่ได้ครับ" });
+      renderChatMessages();
+      return;
+    }
+
+    try {
+      const res = await gasPost({
+        action: "aiChat",
+        message: msg,
+        context: buildAiSystemContext(),
+        history: chatHistory.slice(0, -1).slice(-8)
+      });
+      if (res && res.status === "ok" && res.reply) {
+        chatHistory.push({ role: "model", text: res.reply });
+      } else {
+        const errMsg = (res && res.message) ? res.message : "ยังไม่สามารถติดต่อ AI ได้";
+        chatHistory.push({ role: "model", text: "ขออภัยครับ: " + errMsg + " (หากเพิ่งอัปเดตโค้ด กรุณา Deploy Apps Script เวอร์ชันใหม่ครับ)" });
+      }
+    } catch (err) {
+      chatHistory.push({ role: "model", text: "เชื่อมต่อเซิร์ฟเวอร์ AI ไม่สำเร็จ ลองกดส่งใหม่อีกครั้งนะครับ" });
+    } finally {
+      isSendingChat = false;
+      chatSend.disabled = false;
+      renderChatMessages();
+    }
+  }
+
+  function setMascotTab(tab) {
+    activeTab = tab === "chat" ? "chat" : "advice";
+    if (activeTab === "advice") {
+      tabAdvice.className = "flex-1 py-1.5 rounded-lg text-[11px] font-bold transition bg-white text-slate-900 shadow-sm border border-slate-200";
+      tabChat.className = "flex-1 py-1.5 rounded-lg text-[11px] font-bold transition text-slate-500 hover:text-slate-900";
+      paneAdvice.classList.remove("hidden");
+      paneChat.classList.add("hidden");
+    } else {
+      tabChat.className = "flex-1 py-1.5 rounded-lg text-[11px] font-bold transition bg-white text-slate-900 shadow-sm border border-slate-200";
+      tabAdvice.className = "flex-1 py-1.5 rounded-lg text-[11px] font-bold transition text-slate-500 hover:text-slate-900";
+      paneChat.classList.remove("hidden");
+      paneAdvice.classList.add("hidden");
+      renderChatMessages();
+      setTimeout(() => chatInput && chatInput.focus(), 60);
+    }
+    positionPanel();
+  }
+
+  function loadSavedPos() {
+    try {
+      const saved = JSON.parse(localStorage.getItem(POS_KEY) || "null");
+      if (saved && typeof saved.x === "number" && typeof saved.y === "number") {
+        posX = saved.x;
+        posY = saved.y;
+      }
+    } catch (e) {}
+    clampPos();
+  }
+
+  function savePos() {
+    try { localStorage.setItem(POS_KEY, JSON.stringify({ x: Math.round(posX), y: Math.round(posY) })); } catch (e) {}
+  }
+
+  function getBounds() {
+    const w = wrap.offsetWidth || 92;
+    const h = wrap.offsetHeight || 112;
+    const minX = 8;
+    const maxX = Math.max(minX, window.innerWidth - w - 8);
+    const minY = 124;
+    const maxY = Math.max(minY, window.innerHeight - h - 10);
+    return { w, h, minX, maxX, minY, maxY };
+  }
+
+  function clampPos() {
+    const b = getBounds();
+    posX = Math.min(Math.max(posX, b.minX), b.maxX);
+    posY = Math.min(Math.max(posY, b.minY), b.maxY);
+  }
+
+  function renderPos() {
+    wrap.style.transform = `translate3d(${Math.round(posX)}px, ${Math.round(posY)}px, 0)`;
+    if (!panel.classList.contains("hidden")) positionPanel();
+    if (!hint.classList.contains("hidden")) positionHint();
+  }
+
+  function positionHint() {
+    const b = getBounds();
+    const hw = hint.offsetWidth || 220;
+    let hx = posX + b.w / 2 - hw / 2;
+    hx = Math.min(Math.max(hx, 10), window.innerWidth - hw - 10);
+    const hy = Math.max(12, posY - 34);
+    hint.style.left = Math.round(hx) + "px";
+    hint.style.top = Math.round(hy) + "px";
+  }
+
+  function positionPanel() {
+    const b = getBounds();
+    const pw = panel.offsetWidth || 350;
+    const ph = panel.offsetHeight || 420;
+    let px = posX + b.w + 10;
+    if (px + pw > window.innerWidth - 12) px = posX - pw - 10;
+    if (px < 12) px = Math.min(Math.max(posX + b.w / 2 - pw / 2, 12), window.innerWidth - pw - 12);
+    let py = posY + b.h - ph;
+    py = Math.min(Math.max(py, 72), window.innerHeight - ph - 12);
+    panel.style.left = Math.round(px) + "px";
+    panel.style.top = Math.round(py) + "px";
+  }
+
+  function isAppVisible() {
+    const shell = document.getElementById("app-shell");
+    return Boolean(shell && !shell.classList.contains("hidden"));
+  }
+
+  function updateVisibility() {
+    const active = isAppVisible();
+    if (!active) {
+      wrap.classList.add("mascot-hidden");
+      panel.classList.add("hidden");
+      hint.classList.add("hidden");
+      restoreBtn.classList.add("hidden");
+      return;
+    }
+    if (isHidden) {
+      wrap.classList.add("mascot-hidden");
+      panel.classList.add("hidden");
+      hint.classList.add("hidden");
+      restoreBtn.classList.remove("hidden");
+    } else {
+      wrap.classList.remove("mascot-hidden");
+      restoreBtn.classList.add("hidden");
+      if (!hintShownOnce) {
+        hintShownOnce = true;
+        setTimeout(() => {
+          if (!isAppVisible() || isHidden || !panel.classList.contains("hidden")) return;
+          hint.classList.remove("hidden");
+          positionHint();
+          setTimeout(() => hint.classList.add("hidden"), 5000);
+        }, 1200);
+      }
+    }
+  }
+
+  function updateWalkBtnLabel() {
+    if (btnWalk) btnWalk.textContent = autoWalk ? "เดินอิสระ: เปิด" : "เดินอิสระ: ปิด";
+  }
+
+  function pickNextTarget() {
+    const b = getBounds();
+    const laneChoices = [
+      b.maxY - Math.random() * 20,
+      b.maxY - 60 - Math.random() * Math.min(180, (b.maxY - b.minY) * 0.45),
+      b.minY + Math.random() * (b.maxY - b.minY)
+    ];
+    targetX = b.minX + Math.random() * (b.maxX - b.minX);
+    targetY = Math.min(Math.max(laneChoices[Math.random() < 0.7 ? 0 : (Math.random() < 0.65 ? 1 : 2)], b.minY), b.maxY);
+    if (Math.abs(targetX - posX) < 70) {
+      targetX = posX < window.innerWidth / 2 ? b.maxX - 24 : b.minX + 24;
+    }
+    isMoving = true;
+  }
+
+  function tick() {
+    updateVisibility();
+    const active = isAppVisible() && !isHidden;
+    const panelOpen = !panel.classList.contains("hidden");
+
+    if (active && autoWalk && !isDragging && !panelOpen) {
+      const now = Date.now();
+      if (!isMoving && now >= nextWalkAt) {
+        pickNextTarget();
+      }
+      if (isMoving) {
+        const dx = targetX - posX;
+        const dy = targetY - posY;
+        const dist = Math.hypot(dx, dy);
+        if (dist < 2.5) {
+          posX = targetX;
+          posY = targetY;
+          isMoving = false;
+          nextWalkAt = now + 3200 + Math.random() * 4800;
+          wrap.classList.remove("mascot-walking");
+          wrap.classList.add("mascot-idle");
+          savePos();
+        } else {
+          const speed = 1.05;
+          posX += (dx / dist) * speed;
+          posY += (dy / dist) * speed;
+          if (Math.abs(dx) > 1) {
+            if (dx > 0) wrap.classList.add("mascot-flip");
+            else wrap.classList.remove("mascot-flip");
+          }
+          wrap.classList.add("mascot-walking");
+          wrap.classList.remove("mascot-idle");
+        }
+        renderPos();
+      }
+    } else if (!isDragging) {
+      wrap.classList.remove("mascot-walking");
+      wrap.classList.add("mascot-idle");
+    }
+    requestAnimationFrame(tick);
+  }
+
+  function buildAdviceHtml() {
+    try {
+      const allRecs = (typeof recipes !== "undefined" && Array.isArray(recipes)) ? recipes : [];
+      const hist = (typeof menuUsageHistory !== "undefined" && Array.isArray(menuUsageHistory)) ? menuUsageHistory : [];
+      if (allRecs.length === 0) {
+        return `<p>ยังไม่มีข้อมูลสูตรเมนูในระบบตอนนี้ ลองกดเชื่อมต่อข้อมูลก่อนนะครับ แล้วผมจะช่วยคำนวณชุดเมนูที่คุ้มที่สุดให้ทันที</p>`;
+      }
+      const usedSet = new Set();
+      hist.forEach(h => (h.menus || []).forEach(m => usedSet.add(m)));
+
+      const isCategory = (r, kw) => String(r.category || r.type || "").includes(kw);
+      const sortFn = (a, b) => (b.fresh - a.fresh) || (a.cost - b.cost);
+
+      const soups = allRecs.filter(r => isCategory(r, "แกง") || isCategory(r, "ต้ม")).map(r => ({ r, cost: calcRealRecipeCost(r), fresh: !usedSet.has(r.name) })).sort(sortFn);
+      const stirs = allRecs.filter(r => isCategory(r, "ผัด")).map(r => ({ r, cost: calcRealRecipeCost(r), fresh: !usedSet.has(r.name) })).sort(sortFn);
+      const desserts = allRecs.filter(r => isCategory(r, "หวาน")).map(r => ({ r, cost: calcRealRecipeCost(r), fresh: !usedSet.has(r.name) })).sort(sortFn);
+
+      const sPick = soups.length ? soups[tipVariant % Math.min(soups.length, 8)] : null;
+      const fPick = stirs.length ? stirs[tipVariant % Math.min(stirs.length, 8)] : null;
+      const dPick = desserts.length ? desserts[tipVariant % Math.min(desserts.length, 6)] : null;
+
+      const total = (sPick ? sPick.cost : 0) + (fPick ? fPick.cost : 0) + (dPick ? dPick.cost : 0);
+      const money = (v) => (typeof fmtMoney === "function" ? fmtMoney(v) : v.toFixed(2));
+      const row = (tag, pick, cls) => pick ? `
+        <div class="flex items-center justify-between gap-2 p-2 rounded-xl ${cls}">
+          <div class="min-w-0">
+            <span class="text-[10px] font-bold opacity-80">${tag}</span>
+            <div class="font-semibold text-slate-900 truncate">${pick.r.name}</div>
+          </div>
+          <div class="text-right shrink-0">
+            <div class="font-bold text-[11px] tabular-nums">${money(pick.cost)} ฿</div>
+            ${pick.fresh ? `<span class="text-[9px] px-1.5 py-0.5 rounded-full bg-white text-emerald-700 font-semibold">ยังไม่ซ้ำ</span>` : `<span class="text-[9px] text-slate-500">เคยใช้แล้ว</span>`}
+          </div>
+        </div>` : "";
+
+      return `
+        <div class="font-semibold text-slate-900">ชุดเมนูแนะนำที่คุ้มค่างบและไม่ซ้ำรอบล่าสุด:</div>
+        <div class="space-y-1.5">
+          ${row("แกง/ต้ม", sPick, "bg-emerald-50 border border-emerald-200")}
+          ${row("เมนูผัด", fPick, "bg-sky-50 border border-sky-200")}
+          ${row("ของหวาน", dPick, "bg-amber-50 border border-amber-200")}
+        </div>
+        <div class="flex items-center justify-between pt-1.5 border-t border-slate-100 text-[11px]">
+          <span class="text-slate-500">ประมาณการรวมชุดนี้</span>
+          <span class="font-bold text-emerald-700 tabular-nums">${money(total)} ฿</span>
+        </div>
+        <p class="text-[10px] text-slate-400">คำนวณจากราคาวัตถุดิบจริง (ไม่รวมเครื่องปรุง) จาก ${allRecs.length} สูตร</p>
+      `;
+    } catch (err) {
+      return `<p>กำลังเตรียมข้อมูลสูตรเมนู ลองกดใหม่อีกครั้งนะครับ</p>`;
+    }
+  }
+
+  function openPanel() {
+    hint.classList.add("hidden");
+    adviceEl.innerHTML = buildAdviceHtml();
+    panel.classList.remove("hidden");
+    setMascotTab(activeTab);
+    positionPanel();
+  }
+
+  function closePanel() {
+    panel.classList.add("hidden");
+  }
+
+  wrap.addEventListener("pointerdown", (e) => {
+    if (e.button !== undefined && e.button !== 0) return;
+    isDragging = true;
+    pointerMoved = false;
+    isMoving = false;
+    startClientX = e.clientX;
+    startClientY = e.clientY;
+    dragOffsetX = e.clientX - posX;
+    dragOffsetY = e.clientY - posY;
+    wrap.classList.add("mascot-dragging");
+    wrap.setPointerCapture(e.pointerId);
+    hint.classList.add("hidden");
+  });
+
+  wrap.addEventListener("pointermove", (e) => {
+    if (!isDragging) return;
+    if (Math.hypot(e.clientX - startClientX, e.clientY - startClientY) > 6) pointerMoved = true;
+    posX = e.clientX - dragOffsetX;
+    posY = e.clientY - dragOffsetY;
+    clampPos();
+    renderPos();
+  });
+
+  function endDrag(e) {
+    if (!isDragging) return;
+    isDragging = false;
+    wrap.classList.remove("mascot-dragging");
+    try { wrap.releasePointerCapture(e.pointerId); } catch (err) {}
+    savePos();
+    nextWalkAt = Date.now() + 4500;
+    if (!pointerMoved) {
+      if (panel.classList.contains("hidden")) openPanel();
+      else closePanel();
+    }
+  }
+  wrap.addEventListener("pointerup", endDrag);
+  wrap.addEventListener("pointercancel", endDrag);
+
+  tabAdvice.addEventListener("click", () => setMascotTab("advice"));
+  tabChat.addEventListener("click", () => setMascotTab("chat"));
+  btnClose.addEventListener("click", closePanel);
+  btnNextTip.addEventListener("click", () => {
+    tipVariant += 1;
+    adviceEl.innerHTML = buildAdviceHtml();
+    positionPanel();
+  });
+  btnWalk.addEventListener("click", () => {
+    autoWalk = !autoWalk;
+    try { localStorage.setItem(WALK_KEY, autoWalk ? "1" : "0"); } catch (e) {}
+    updateWalkBtnLabel();
+    if (autoWalk) nextWalkAt = Date.now() + 900;
+  });
+  btnHide.addEventListener("click", () => {
+    isHidden = true;
+    try { localStorage.setItem(HIDE_KEY, "1"); } catch (e) {}
+    closePanel();
+    updateVisibility();
+  });
+  restoreBtn.addEventListener("click", () => {
+    isHidden = false;
+    try { localStorage.setItem(HIDE_KEY, "0"); } catch (e) {}
+    clampPos();
+    renderPos();
+    updateVisibility();
+  });
+
+  chatForm.addEventListener("submit", (e) => {
+    e.preventDefault();
+    sendChatMessage(chatInput.value);
+  });
+  document.querySelectorAll(".j6-quick-prompt").forEach(btn => {
+    btn.addEventListener("click", () => sendChatMessage(btn.dataset.prompt || btn.textContent));
+  });
+
+  window.addEventListener("resize", () => {
+    clampPos();
+    renderPos();
+  });
+
+  loadSavedPos();
+  updateWalkBtnLabel();
+  renderPos();
+  renderChatMessages();
+  requestAnimationFrame(tick);
+})();
+</script>
+<!-- === J6 AI MASCOT END === -->
 </body>
 </html>
