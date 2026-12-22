@@ -644,6 +644,10 @@
         </div>
 
         <div class="flex items-center gap-2">
+          <div id="live-sync-pill" class="hidden sm:flex items-center gap-1.5 px-2.5 py-1.5 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-800 text-[11px] font-semibold shadow-sm" title="ซิงก์ข้อมูลอัตโนมัติทุก 12 วินาที และบันทึกงานค้างกันหายเมื่อรีเฟรช">
+            <span id="live-sync-dot" class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+            <span id="live-sync-label">ซิงก์สด</span>
+          </div>
           <button type="button" id="btn-open-api-modal" class="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white border border-neutral-200 hover:border-neutral-400 text-neutral-700 text-xs font-medium shadow-sm">
             <span id="api-status-dot" class="w-2 h-2 rounded-full bg-amber-400"></span>
             <span id="api-status-text" class="hidden sm:inline">เชื่อมต่อ API</span>
@@ -2531,6 +2535,7 @@
     });
 
     function switchTab(tabName) {
+      try { localStorage.setItem("purefood_last_tab", tabName); } catch (e) {}
       document.querySelectorAll(".tab-panel").forEach(p => p.classList.add("hidden"));
       const targetPanel = document.getElementById(`tab-${tabName}`);
       if (targetPanel) {
@@ -6575,6 +6580,16 @@
               historyFilesMap = data.appConfig.historyFilesMap;
               try { localStorage.setItem("purefood_history_files_map", JSON.stringify(historyFilesMap)); } catch (e) {}
             }
+            if (data.appConfig.liveWorkspaceDraft && typeof data.appConfig.liveWorkspaceDraft === "object") {
+              if (typeof applyRemoteWorkspaceDraft === "function") {
+                applyRemoteWorkspaceDraft(data.appConfig.liveWorkspaceDraft);
+              }
+            }
+            if (data.appConfig.livePresence && typeof data.appConfig.livePresence === "object") {
+              if (typeof applyRemotePresence === "function") {
+                applyRemotePresence(data.appConfig.livePresence);
+              }
+            }
           }
           if (Array.isArray(data.activityLogs)) {
             activityLogs = data.activityLogs;
@@ -6604,7 +6619,11 @@
           }
           updatePendingBadges();
           updateLastSyncBadge();
-          if (typeof renderDashboard === 'function') renderDashboard();
+          if (typeof refreshVisibleTabAfterLiveSync === 'function') {
+            refreshVisibleTabAfterLiveSync();
+          } else if (typeof renderDashboard === 'function') {
+            renderDashboard();
+          }
           return true;
         }
       } catch (err) {
@@ -7363,5 +7382,305 @@
 })();
 </script>
 <!-- === J6 AI MASCOT END === -->
+<!-- === LIVE DRAFT & REALTIME SYNC START === -->
+<script>
+(function() {
+  const DRAFT_STORAGE_KEY = "purefood_workspace_draft";
+  const LAST_TAB_KEY = "purefood_last_tab";
+  const POLL_INTERVAL_MS = 12000;      // ดึงอัปเดตสดทุก 12 วินาที
+  const DRAFT_DEBOUNCE_MS = 1800;      // ส่งขึ้น Sheet หลังหยุดพิมพ์/แก้ 1.8 วินาที
+  const PRESENCE_INTERVAL_MS = 30000;  // อัปเดตสถานะออนไลน์ทุก 30 วินาที
+  const ACTIVE_WINDOW_MS = 90000;      // ถือว่าออนไลน์หากขยับภายใน 90 วินาที
+
+  let localDraftTs = 0;
+  let lastLocalEditAt = 0;
+  let lastPresencePushAt = 0;
+  let draftPushTimer = null;
+  let pollTimer = null;
+  let isPolling = false;
+  let initialTabRestored = false;
+  let livePresenceMap = {};
+  let latestDraftAuthor = "";
+
+  function getActiveTabName() {
+    const active = document.querySelector(".tab-panel:not(.hidden)");
+    return active ? active.id.replace("tab-", "") : "dashboard";
+  }
+
+  function isAppReady() {
+    const shell = document.getElementById("app-shell");
+    return Boolean(shell && !shell.classList.contains("hidden") && typeof currentUser !== "undefined" && currentUser);
+  }
+
+  function isUserActivelyTyping() {
+    const el = document.activeElement;
+    if (!el) return false;
+    const tag = el.tagName;
+    if (tag !== "INPUT" && tag !== "TEXTAREA" && tag !== "SELECT") return false;
+    return Boolean(
+      el.closest("#tab-procurement") ||
+      el.closest("#recipes-cart-col") ||
+      el.closest("#tab-recipes") ||
+      el.closest("#j6-pane-chat")
+    );
+  }
+
+  function buildDraftPayload(tsOverride) {
+    const ts = tsOverride || Date.now();
+    return {
+      updatedAt: ts,
+      updatedBy: (typeof currentUser !== "undefined" && currentUser) ? (currentUser.name || currentUser.id || "ผู้ใช้") : "ผู้ใช้",
+      updatedById: (typeof currentUser !== "undefined" && currentUser) ? (currentUser.id || "") : "",
+      tab: getActiveTabName(),
+      cartSlots: (typeof cartSlots !== "undefined" && cartSlots) ? cartSlots : null,
+      procurementRows: (typeof procurementRows !== "undefined" && Array.isArray(procurementRows)) ? procurementRows : [],
+      stockMap: (typeof stockMap !== "undefined" && stockMap) ? stockMap : {}
+    };
+  }
+
+  function updateSyncBadgeUI(stateText, isError) {
+    const label = document.getElementById("live-sync-label");
+    const dot = document.getElementById("live-sync-dot");
+    const pill = document.getElementById("live-sync-pill");
+    if (!label || !dot || !pill) return;
+
+    const now = Date.now();
+    const onlineUsers = Object.keys(livePresenceMap).filter(uid => {
+      const p = livePresenceMap[uid];
+      return p && (now - (Number(p.updatedAt) || 0)) <= ACTIVE_WINDOW_MS;
+    });
+    const onlineCount = Math.max(onlineUsers.length, isAppReady() ? 1 : 0);
+
+    if (isError) {
+      pill.className = "hidden sm:flex items-center gap-1.5 px-2.5 py-1.5 rounded-full bg-amber-50 border border-amber-200 text-amber-800 text-[11px] font-semibold shadow-sm";
+      dot.className = "w-2 h-2 rounded-full bg-amber-500";
+      label.textContent = stateText || "บันทึกในเครื่องแล้ว";
+    } else {
+      pill.className = "hidden sm:flex items-center gap-1.5 px-2.5 py-1.5 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-800 text-[11px] font-semibold shadow-sm";
+      dot.className = "w-2 h-2 rounded-full bg-emerald-500 animate-pulse";
+      label.textContent = stateText || (onlineCount > 1 ? `ซิงก์สด • ${onlineCount} คน` : "ซิงก์สด");
+    }
+    const onlineNames = onlineUsers.map(uid => livePresenceMap[uid]?.name || uid).filter(Boolean);
+    const tipParts = ["ซิงก์อัตโนมัติทุก 12 วินาที และบันทึกงานค้างไว้ในเครื่องตลอด"];
+    if (onlineNames.length > 0) tipParts.push("ออนไลน์ตอนนี้: " + onlineNames.join(", "));
+    if (latestDraftAuthor) tipParts.push("แก้ไขล่าสุดโดย: " + latestDraftAuthor);
+    pill.title = tipParts.join("\n");
+  }
+
+  function saveDraftLocalImmediate() {
+    try {
+      const now = Date.now();
+      localDraftTs = now;
+      lastLocalEditAt = now;
+      const payload = buildDraftPayload(now);
+      localStorage.setItem(DRAFT_STORAGE_KEY, JSON.stringify(payload));
+      updateSyncBadgeUI("กำลังบันทึก...");
+      scheduleDraftCloudPush(payload);
+    } catch (e) {}
+  }
+
+  function scheduleDraftCloudPush(payload) {
+    if (draftPushTimer) clearTimeout(draftPushTimer);
+    draftPushTimer = setTimeout(() => {
+      if (!isAppReady() || typeof GAS_API_URL === "undefined" || !GAS_API_URL) {
+        updateSyncBadgeUI("บันทึกในเครื่องแล้ว", false);
+        return;
+      }
+      gasPost({ action: "saveAppConfig", key: "liveWorkspaceDraft", value: payload })
+        .then(() => updateSyncBadgeUI())
+        .catch(() => updateSyncBadgeUI("บันทึกในเครื่องแล้ว", true));
+    }, DRAFT_DEBOUNCE_MS);
+  }
+
+  function pushPresenceHeartbeat(force) {
+    if (!isAppReady() || typeof GAS_API_URL === "undefined" || !GAS_API_URL) return;
+    const now = Date.now();
+    if (!force && (now - lastPresencePushAt) < PRESENCE_INTERVAL_MS) return;
+    lastPresencePushAt = now;
+    const uid = String(currentUser.id || "anon");
+    livePresenceMap[uid] = {
+      name: currentUser.name || uid,
+      tab: getActiveTabName(),
+      updatedAt: now
+    };
+    // Trim stale users > 5 mins
+    Object.keys(livePresenceMap).forEach(k => {
+      if ((now - (Number(livePresenceMap[k]?.updatedAt) || 0)) > 300000) delete livePresenceMap[k];
+    });
+    gasPost({ action: "saveAppConfig", key: "livePresence", value: livePresenceMap }).catch(() => {});
+  }
+
+  function restoreLocalDraftOnce() {
+    try {
+      const raw = localStorage.getItem(DRAFT_STORAGE_KEY);
+      if (!raw) return false;
+      const d = JSON.parse(raw);
+      if (!d || typeof d !== "object") return false;
+      localDraftTs = Number(d.updatedAt) || 0;
+      if (d.cartSlots && typeof d.cartSlots === "object") {
+        cartSlots = d.cartSlots;
+      }
+      if (Array.isArray(d.procurementRows) && d.procurementRows.length > 0) {
+        procurementRows = d.procurementRows;
+      }
+      if (d.stockMap && typeof d.stockMap === "object" && typeof stockMap === "object") {
+        Object.assign(stockMap, d.stockMap);
+      }
+      if (d.updatedBy) latestDraftAuthor = d.updatedBy;
+      return true;
+    } catch (e) {
+      return false;
+    }
+  }
+
+  window.applyRemoteWorkspaceDraft = function(remote) {
+    if (!remote || typeof remote !== "object") return;
+    const remoteTs = Number(remote.updatedAt) || 0;
+    if (!remoteTs || remoteTs <= localDraftTs) return;
+    if ((Date.now() - lastLocalEditAt) < 3000 || isUserActivelyTyping()) return;
+
+    const myId = (typeof currentUser !== "undefined" && currentUser) ? String(currentUser.id || "") : "";
+    const isFromOther = Boolean(remote.updatedById && myId && String(remote.updatedById) !== myId);
+
+    localDraftTs = remoteTs;
+    if (remote.cartSlots && typeof remote.cartSlots === "object") {
+      cartSlots = remote.cartSlots;
+    }
+    if (Array.isArray(remote.procurementRows) && remote.procurementRows.length > 0) {
+      procurementRows = remote.procurementRows;
+    }
+    if (remote.stockMap && typeof remote.stockMap === "object" && typeof stockMap === "object") {
+      Object.assign(stockMap, remote.stockMap);
+    }
+    if (remote.updatedBy) latestDraftAuthor = remote.updatedBy;
+    try { localStorage.setItem(DRAFT_STORAGE_KEY, JSON.stringify(remote)); } catch (e) {}
+
+    if (isFromOther && typeof showToast === "function") {
+      showToast(`อัปเดตข้อมูลล่าสุดจาก ${remote.updatedBy || "ผู้ใช้อื่น"} แล้ว`);
+    }
+    updateSyncBadgeUI();
+  };
+
+  window.applyRemotePresence = function(remoteMap) {
+    if (!remoteMap || typeof remoteMap !== "object") return;
+    livePresenceMap = { ...remoteMap };
+    updateSyncBadgeUI();
+  };
+
+  window.refreshVisibleTabAfterLiveSync = function() {
+    if (isUserActivelyTyping()) return;
+    const tab = getActiveTabName();
+    try {
+      if (tab === "dashboard" && typeof renderDashboard === "function") renderDashboard();
+      if (tab === "database" && typeof renderDatabase === "function") renderDatabase();
+      if (tab === "recipes") {
+        if (typeof renderRecipeCart === "function") renderRecipeCart();
+      }
+      if (tab === "procurement" && typeof renderProcurement === "function") renderProcurement();
+      if (tab === "summary" && typeof renderSummary === "function") renderSummary();
+      if (tab === "menu-history" && typeof renderMenuHistory === "function") renderMenuHistory();
+    } catch (e) {}
+  };
+
+  // Save draft immediately on any user interaction inside working tabs
+  function onWorkspaceMutation(e) {
+    if (!isAppReady()) return;
+    const t = e.target;
+    if (!t) return;
+    const inWorkingArea = Boolean(
+      t.closest("#recipes-cart-col") ||
+      t.closest("#tab-procurement") ||
+      t.closest("#tab-summary") ||
+      t.closest("#tab-recipes")
+    );
+    if (!inWorkingArea) return;
+    if (t.matches("input, select, textarea, button")) {
+      setTimeout(saveDraftLocalImmediate, 40);
+    }
+  }
+  document.addEventListener("input", onWorkspaceMutation, true);
+  document.addEventListener("change", onWorkspaceMutation, true);
+  document.addEventListener("click", (e) => {
+    const t = e.target;
+    if (!t || !isAppReady()) return;
+    if (t.closest("#recipes-cart-col button, #tab-procurement button, #tab-recipes button")) {
+      if (t.closest("#j6-mascot-panel")) return;
+      setTimeout(saveDraftLocalImmediate, 120);
+    }
+  }, true);
+
+  // Guarantee zero data loss on F5 / tab close
+  window.addEventListener("beforeunload", () => {
+    if (!isAppReady()) return;
+    try {
+      const payload = buildDraftPayload(Date.now());
+      localStorage.setItem(DRAFT_STORAGE_KEY, JSON.stringify(payload));
+    } catch (e) {}
+  });
+
+  // Restore last draft & active tab immediately once logged in
+  function checkInitRestore() {
+    if (!isAppReady()) return;
+    if (initialTabRestored) return;
+    initialTabRestored = true;
+    const restored = restoreLocalDraftOnce();
+    const lastTab = localStorage.getItem(LAST_TAB_KEY);
+    if (lastTab && typeof switchTab === "function") {
+      try {
+        const perm = typeof getRole === "function" ? (getRole(currentUser.roleId)?.permissions || []) : [];
+        if (perm.includes(lastTab)) switchTab(lastTab);
+      } catch (e) {}
+    }
+    if (restored) {
+      window.refreshVisibleTabAfterLiveSync();
+    }
+    updateSyncBadgeUI();
+    pushPresenceHeartbeat(true);
+  }
+
+  // Periodic background live sync
+  function startPolling() {
+    if (pollTimer) clearInterval(pollTimer);
+    pollTimer = setInterval(async () => {
+      if (!isAppReady() || document.hidden || isPolling) return;
+      checkInitRestore();
+      pushPresenceHeartbeat(false);
+      if (typeof GAS_API_URL === "undefined" || !GAS_API_URL) return;
+      if ((Date.now() - lastLocalEditAt) < 2500 || isUserActivelyTyping()) return;
+      isPolling = true;
+      try {
+        if (typeof syncFromGoogleSheet === "function") {
+          await syncFromGoogleSheet();
+        }
+        updateSyncBadgeUI();
+      } catch (e) {
+        updateSyncBadgeUI("ออฟไลน์ชั่วคราว", true);
+      } finally {
+        isPolling = false;
+      }
+    }, POLL_INTERVAL_MS);
+  }
+
+  // Watch login transition quickly
+  const loginWatch = setInterval(() => {
+    if (isAppReady()) {
+      checkInitRestore();
+      clearInterval(loginWatch);
+    }
+  }, 400);
+
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden && isAppReady()) {
+      pushPresenceHeartbeat(true);
+      if (typeof syncFromGoogleSheet === "function" && !isUserActivelyTyping()) {
+        syncFromGoogleSheet().catch(() => {});
+      }
+    }
+  });
+
+  startPolling();
+})();
+</script>
+<!-- === LIVE DRAFT & REALTIME SYNC END === -->
 </body>
 </html>
