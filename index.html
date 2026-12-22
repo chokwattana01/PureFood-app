@@ -1939,6 +1939,70 @@
 
     // รายการสั่งซื้อเพิ่มเติมประจำรอบ (บรรจุภัณฑ์ / วัสดุประกอบเลี้ยง / เครื่องปรุงสั่งเพิ่มนอกเหนือจากสูตร)
     let supplyItems = [];
+
+    // รายการประจำที่ฟิกไว้ (13 เครื่องปรุง + 6 บรรจุภัณฑ์และของใช้สิ้นเปลือง) — ไม่ใส่จำนวนและราคาเริ่มต้น
+    const FIXED_SUPPLY_PRESETS = [
+      // หมวดเครื่องปรุง (zone 8)
+      { id: "fix_s1",  name: "น้ำตาล",               zone: 8, unit: "กก" },
+      { id: "fix_s2",  name: "น้ำปลาทิพรส",          zone: 8, unit: "ขวด" },
+      { id: "fix_s3",  name: "น้ำมันพืช",            zone: 8, unit: "ถุง" },
+      { id: "fix_s4",  name: "รสดี",                 zone: 8, unit: "ห่อ" },
+      { id: "fix_s5",  name: "ชูรส",                 zone: 8, unit: "ห่อ" },
+      { id: "fix_s6",  name: "ฝาเขียว",              zone: 8, unit: "ขวด" },
+      { id: "fix_s7",  name: "ซีอิ๊วดำ",             zone: 8, unit: "ขวด" },
+      { id: "fix_s8",  name: "ซีอิ๊วขาว",            zone: 8, unit: "ขวด" },
+      { id: "fix_s9",  name: "เกลือแกง",             zone: 8, unit: "แถว" },
+      { id: "fix_s10", name: "กะทิ",                 zone: 8, unit: "กล่อง" },
+      { id: "fix_s11", name: "ซอสหอยนางรม",         zone: 8, unit: "แกลลอน" },
+      { id: "fix_s12", name: "น้ำปลาแกลลอน",        zone: 8, unit: "แกลลอน" },
+      { id: "fix_s13", name: "พริกน้ำปลาแพ็ค 50 ซอง", zone: 8, unit: "แพ็ค" },
+      // หมวดบรรจุภัณฑ์และของใช้สิ้นเปลือง (zone 9)
+      { id: "fix_p1",  name: "กล่องโฟม",             zone: 9, unit: "แพ็ค" },
+      { id: "fix_p2",  name: "ถุงร้อนใหญ่ ขนาด 8x12", zone: 9, unit: "แพ็ค" },
+      { id: "fix_p3",  name: "ถุงร้อนเล็ก ขนาด 6x9",  zone: 9, unit: "แพ็ค" },
+      { id: "fix_p4",  name: "ถุงหูหิ้ว ขนาด 12x26",  zone: 9, unit: "แพ็ค" },
+      { id: "fix_p5",  name: "น้ำยาล้างจาน",         zone: 9, unit: "แกลลอน" },
+      { id: "fix_p6",  name: "หนังยางห่อใหญ่",       zone: 9, unit: "ห่อ" }
+    ];
+
+    function ensureFixedSupplyItems() {
+      if (!Array.isArray(ingredients)) return;
+      if (!Array.isArray(supplyItems)) supplyItems = [];
+
+      FIXED_SUPPLY_PRESETS.forEach(p => {
+        // Ensure ingredient record exists for lookup (match by exact name + zone first, or preset id)
+        let ing = ingredients.find(i => i.id === p.id) ||
+                  ingredients.find(i => String(i.name || "").trim() === p.name && Number(i.zone) === p.zone);
+        if (!ing) {
+          ing = { id: p.id, name: p.name, zone: p.zone, unit: p.unit, price: 0, source: "รายการประจำ" };
+          ingredients.push(ing);
+        }
+        // Ensure fixed row exists in supplyItems WITHOUT overwriting user-entered qty/price
+        const existing = supplyItems.find(s => s.fixedId === p.id || s.ingId === ing.id);
+        if (!existing) {
+          supplyItems.push({
+            id: "sup_" + p.id,
+            fixedId: p.id,
+            fixed: true,
+            ingId: ing.id,
+            qty: 0,
+            overridePrice: 0
+          });
+        } else {
+          existing.fixed = true;
+          existing.fixedId = p.id;
+        }
+      });
+
+      // Keep fixed items ordered nicely first inside their zones
+      const orderMap = {};
+      FIXED_SUPPLY_PRESETS.forEach((p, idx) => { orderMap[p.id] = idx; });
+      supplyItems.sort((a, b) => {
+        const oa = a.fixedId && orderMap[a.fixedId] !== undefined ? orderMap[a.fixedId] : 999;
+        const ob = b.fixedId && orderMap[b.fixedId] !== undefined ? orderMap[b.fixedId] : 999;
+        return oa - ob;
+      });
+    }
     // สต็อกคงเหลือในคลัง (สำหรับหมวดเครื่องปรุง, บรรจุภัณฑ์, วัสดุประกอบเลี้ยง)
     let stockMap = {
       ing_20: 1.5, // น้ำตาลทราย คงเหลือ 1.5 กก.
@@ -4002,6 +4066,7 @@
     }
 
     function renderSuppliesA4Card() {
+      ensureFixedSupplyItems();
       const container = document.getElementById("supplies-detail-container");
       if (!container) return;
 
@@ -4015,9 +4080,9 @@
         return acc + (netQty * getEffectivePrice(it));
       }, 0);
       const groups = [
-        { zone: 8, title: "หมวดของเครื่องปรุง (รวมยอดจากทุกเมนูอาหารอัตโนมัติ + สั่งเพิ่ม)", badge: "bg-indigo-100 text-indigo-800" },
-        { zone: 9, title: "หมวดของบรรจุภัณฑ์ (ถุงร้อนขนาด 6x9, ถุงหิ้ว ฯลฯ)", badge: "bg-cyan-100 text-cyan-800" },
-        { zone: 10, title: "หมวดวัสดุสำหรับประกอบเลี้ยง (กระบวยตักน้ำ, ทัพพี ฯลฯ)", badge: "bg-orange-100 text-orange-800" }
+        { zone: 8, title: "หมวดของเครื่องปรุง (รายการประจำ 13 รายการ + ดึงยอดจากเมนู + สั่งเพิ่ม)", badge: "bg-indigo-100 text-indigo-800" },
+        { zone: 9, title: "หมวดบรรจุภัณฑ์และของใช้สิ้นเปลือง (รายการประจำ 6 รายการ + สั่งเพิ่ม)", badge: "bg-cyan-100 text-cyan-800" },
+        { zone: 10, title: "หมวดวัสดุสำหรับประกอบเลี้ยง (เพิ่มได้ตามต้องการ)", badge: "bg-orange-100 text-orange-800" }
       ];
 
       const groupHtml = groups.map(g => {
@@ -4116,7 +4181,7 @@
                       </td>
                       <td class="px-3 py-2 text-right font-semibold text-slate-900">${fmtMoney(lineSum)}</td>
                       <td class="px-3 py-2 text-center no-print">
-                        <button type="button" onclick="deleteSupplyItem('${it.id}')" class="text-slate-300 hover:text-red-500"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
+                        ${it.fixed ? `<span class="text-[10px] text-slate-400 font-medium" title="รายการประจำที่ฟิกไว้">ประจำ</span>` : `<button type="button" onclick="deleteSupplyItem('${it.id}')" class="text-slate-300 hover:text-red-500"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>`}
                       </td>
                     </tr>
                   `;
